@@ -12,15 +12,23 @@ add.
   on the blurred desktop, under a veil in your theme's colour (adjustable),
   with an optional fine grain. Messages, menus and the text box keep their
   colours.
-- **Tabs**: Ctrl+T, Ctrl+W, Ctrl+Tab; links can open in a new tab or in your
-  browser; the open tabs come back after a restart (each loads when you
-  open it, so a big session doesn't slow down the start).
+- **One tab per chat**: the + button goes to another AI without losing the one
+  you are in; links can open in a new tab or in your browser; the open tabs
+  come back after a restart (each loads when you open it, so a big session
+  doesn't slow down the start).
 - **Light on resources**: no Chromium inside Plasma (see below); the engine
   is paused while the popup is closed and stopped after a while, releasing
   all its memory; pages are drawn on the integrated GPU.
-- Find in page, downloads, file uploads, notifications, microphone/camera
-  permissions (you choose), clipboard with images, sign-in popups,
+- **Tells you when the answer is ready**: a dot on the panel icon and a
+  notification, if the popup is closed.
+- **Ask about anything**: a global shortcut (you choose it in the settings)
+  opens the popup with the text selected in any window; files can be dragged
+  into the chat, or onto the panel icon first; images can be saved.
+- Find in page, zoom, downloads, file uploads, notifications, microphone/camera
+  permissions (asked once per site), clipboard with images, sign-in popups,
   HiDPI, input methods.
+- In English, Italian, German, French, Spanish and Chinese; other languages
+  are only partly translated.
 
 Prajna started as a fork of
 [ChatAI-Plasmoid](https://github.com/DenysMb/ChatAI-Plasmoid) by Denys
@@ -42,12 +50,13 @@ systemctl --user restart plasma-plasmashell
 The package contains compiled parts built on Arch Linux: on other
 distributions build from source.
 
-**From source.** Requirements: Plasma 6, Qt ≥ 6.6, KDE Frameworks/ECM 6, `wpewebkit` ≥ 2.48
-(with the WPE Platform API), `libxkbcommon`, CMake and a C/C++ compiler.
+**From source.** Requirements: Plasma 6, Qt ≥ 6.6, KDE Frameworks/ECM 6
+(including KGlobalAccel and KGuiAddons), `wpewebkit` ≥ 2.48 (with the WPE
+Platform API), `libxkbcommon`, EGL, CMake and a C/C++ compiler.
 
 ```sh
 # Arch / CachyOS / Manjaro
-sudo pacman -S --needed wpewebkit extra-cmake-modules cmake base-devel
+sudo pacman -S --needed wpewebkit extra-cmake-modules cmake base-devel kglobalaccel kguiaddons
 
 git clone https://github.com/postadelmaga/prajna.git
 cd prajna
@@ -68,29 +77,37 @@ compiled parts, so it is not installable from *Get New Widgets* alone.
 ## Using it
 
 Click the panel icon (or give it a shortcut in the widget settings) and pick
-a site in the top bar. Log in as usual: cookies stay in the widget's profile.
+the AIs you use; the + button switches between them. Log in as usual: cookies
+stay in the widget's profile.
 
 | Keys | Action |
 |---|---|
 | Ctrl+T | New tab with the start page |
 | Ctrl+W | Close the tab |
 | Ctrl+Tab / Ctrl+Shift+Tab, Ctrl+PgDown / Ctrl+PgUp | Next / previous tab |
-| Ctrl+F | Find in page |
+| Ctrl+1 … Ctrl+8, Ctrl+9 | Go to that tab, the last tab |
+| Ctrl+L | Type an address (Esc closes the field) |
+| Ctrl+F, F3 / Shift+F3 | Find in page, next / previous |
+| Ctrl++ / Ctrl+- / Ctrl+0, Ctrl+wheel | Zoom |
+| F5 or Ctrl+R, Ctrl+Shift+R | Reload, reload ignoring the cache |
+| Alt+Left / Alt+Right | Back / forward |
 
 Middle-click closes a tab; the right-click menu has *Open Link in New Tab*.
-Right-clicking the panel icon offers *Go to Start Page*, *Reload Page* and
-*Keep Open* even when the top bar is hidden.
+Right-clicking the panel icon offers *Go to Start Page*, *Reload*,
+*Keep Open* and *Ask About the Selected Text* even when the top bar is hidden.
 
 ## Settings
 
-- **Sites**: start page, which sites appear in the top bar, your own sites,
+- **Sites**: start page, which sites the + button lists, your own sites,
   where links to new windows open (new tab or web browser), reopening the
-  tabs of the last session.
+  tabs of the last session, the notification for ready answers, the shortcut
+  to ask about the selected text.
 - **Appearance**: transparent page background, blur, the veil (how much of
   the theme colour covers the desktop) and grain; panel icon; top bar
-  (always, on hover at the top edge, never) and its buttons.
-- **Privacy**: what websites may do (notifications, microphone, camera,
-  screen, location, clipboard, windows, autoplay), downloads folder, profile
+  (always, sliding over the page when the mouse is at the edge, never).
+- **Privacy**: what websites may ask for (notifications, microphone, camera,
+  screen, location: each site needs your yes once, listed here to undo), what
+  they may do (clipboard, windows, autoplay), downloads folder, profile
   name — give each widget its own profile to keep separate accounts.
 - **Engine**: load at login, free memory after N minutes closed, integrated
   GPU or CPU, frame rate, low-memory JavaScript, memory limit, user agent,
@@ -121,7 +138,8 @@ Zurf engine protocol (`engine/engine_proto.h`):
 
 ```
 plasmashell ─ Prajna QML ─ WebSurface (QQuickItem, ~1 MB plugin)
-                               │  frames: BGRA slot in shared memory (seqlock)
+                               │  frames: the engine's GPU buffers (dma-buf),
+                               │          or a BGRA slot in shared memory
                                │  control: socketpair (navigate, input, events)
                                ▼
                          prajna-engine  ──  WPE WebKit (integrated GPU or CPU)
@@ -130,7 +148,8 @@ plasmashell ─ Prajna QML ─ WebSurface (QQuickItem, ~1 MB plugin)
 - Nothing web-related is loaded into Plasma; if the engine crashes it is
   restarted and the panel keeps working.
 - While the popup is closed the page is paused, and after a configurable
-  time (default 15 min) the engine is stopped and **all** its memory is released.
+  time (default 15 min) the engine is stopped and **all** its memory is released
+  — unless an answer is arriving or a draft, a call or a download would be lost.
   Cookies and logins stay on disk (`~/.local/share/prajna/<profile>`).
 - WebKit runs as a single web process, without bfcache or WebGL.
 - Rendering uses the **integrated** GPU (picked explicitly: the boot VGA /
@@ -138,6 +157,12 @@ plasmashell ─ Prajna QML ─ WebSurface (QQuickItem, ~1 MB plugin)
   never used and stays asleep; nouveau is always skipped. Unchecking
   "Use the integrated GPU" draws with Mesa's software rasterizer instead
   (about twice the memory).
+- When Plasma draws on that same GPU (the usual case), it shows the engine's
+  buffers directly, without copying them. Otherwise, or with
+  `PRAJNA_NO_DMABUF=1` in the environment of `plasmashell`, frames go through
+  shared memory.
+- "Answer ready" is a guess, from text that stops arriving after you send
+  something: a site that pauses for long can trigger it early.
 - The see-through page is done inside the engine: a small script, injected
   before the site's own, clears the elements painted with the page's
   background colour and leaves every other surface (messages, menus, the
@@ -155,7 +180,8 @@ plasmashell ─ Prajna QML ─ WebSurface (QQuickItem, ~1 MB plugin)
 - **"The web engine could not start"**: check that `wpewebkit` is installed
   and see the log: `journalctl --user -u plasma-plasmashell | grep -i prajna`.
 - **Rendering problems on the GPU**: uncheck *Use the integrated GPU*
-  (Engine page) to draw on the CPU.
+  (Engine page) to draw on the CPU. If only the picture is garbled, try
+  `PRAJNA_NO_DMABUF=1` first (see above).
 - A site misbehaves with the transparent background: turn it off (Appearance)
   and please open an issue with the site's address.
 
@@ -171,6 +197,9 @@ frames, tabs, engine restarts); no network needed.
 JavaScript, input). `PRAJNA_WEB_ENGINE=/path/to/prajna-engine` makes the
 plugin use another engine binary; `PRAJNA_WEB_GPU=1` forces GPU rendering
 when running the engine by hand.
+
+After changing the texts of the interface, run `locale/update.sh` (needs
+gettext) to refresh the translations.
 
 ## License
 

@@ -14,6 +14,7 @@
 #include <QCoreApplication>
 #include <QCursor>
 #include <QDir>
+#include <QDragEnterEvent>
 #include <QFileInfo>
 #include <QGuiApplication>
 #include <QKeySequence>
@@ -45,7 +46,7 @@ Q_LOGGING_CATEGORY(PRAJNA_WEB, "prajna.web", QtInfoMsg)
 namespace
 {
 constexpr int kMaxCrashRestarts = 5;
-constexpr qsizetype kMaxClipboardBytes = 15 * 1024 * 1024;
+constexpr qsizetype kMaxClipboardBytes = 15 * 1024 * 1024; // whole blob, under ZURF_MSG_MAX
 
 // GCC flags the shared-null QByteArray path as out of bounds even though
 // the size check guards it.
@@ -171,6 +172,7 @@ WebSurface::WebSurface(QQuickItem *parent)
 {
     setFlag(ItemHasContents, true);
     setFlag(ItemAcceptsInputMethod, true);
+    setFlag(ItemAcceptsDrops, true);
     setFlag(ItemIsFocusScope, false);
     setActiveFocusOnTab(true);
     setAcceptHoverEvents(true);
@@ -187,8 +189,11 @@ WebSurface::WebSurface(QQuickItem *parent)
     // Keep the engine's clipboard current so in-page paste (Ctrl+V,
     // navigator.clipboard.read) sees what the user copied elsewhere.
     connect(QGuiApplication::clipboard(), &QClipboard::dataChanged, this, [this] {
-        if (!m_settingClipboard && hasActiveFocus())
-            pushClipboard();
+        if (m_settingClipboard)
+            return;
+        m_clipTextStale = m_clipAllStale = true;
+        if (hasActiveFocus())
+            pushClipboard(false);
     });
 }
 
@@ -205,6 +210,11 @@ WebSurface::~WebSurface()
         m_process->disconnect(this);
         if (!m_process->waitForFinished(1500))
             m_process->kill();
+    }
+    if (m_stopping) {
+        m_stopping->disconnect(this);
+        if (!m_stopping->waitForFinished(1500))
+            m_stopping->kill();
     }
     if (m_shm)
         munmap(m_shm, ZURF_SHM_SIZE);
@@ -336,6 +346,17 @@ void WebSurface::setDownloadDirectory(const QString &dir)
     sendPrefs();
 }
 
+void WebSurface::setZoomPercent(int percent)
+{
+    percent = qBound(30, percent, 300);
+    if (m_zoomPercent == percent)
+        return;
+    m_zoomPercent = percent;
+    if (m_ready)
+        sendInts(ZURF_OP_SET_ZOOM, {percent});
+    Q_EMIT zoomPercentChanged();
+}
+
 void WebSurface::setLastError(const QString &error)
 {
     if (m_lastError == error)
@@ -416,7 +437,7 @@ void WebSurface::stopFinding()
 void WebSurface::editCommand(const QString &command)
 {
     if (command == QLatin1String("Paste"))
-        pushClipboard();
+        pushClipboard(true);
     send(ZURF_OP_EDIT, command.toUtf8());
 }
 
@@ -456,15 +477,32 @@ QVariantList WebSurface::tabs() const
         list << QVariantMap{{QStringLiteral("id"), t.id},
                             {QStringLiteral("title"), t.title},
                             {QStringLiteral("url"), t.url},
-                            {QStringLiteral("popup"), t.popup}};
+                            {QStringLiteral("popup"), t.popup},
+                            {QStringLiteral("answering"), bool(t.state & ZURF_STATE_ANSWERING)}};
     return list;
+}
+
+bool WebSurface::isSaved(const Tab &t)
+{
+    return !t.popup && t.url.isValid() && !t.url.isEmpty() && t.url.scheme() != QLatin1String("about");
+}
+
+int WebSurface::currentTabUrl() const
+{
+    int n = 0;
+    for (const Tab &t : m_tabs) {
+        if (t.id == m_activeTab)
+            return isSaved(t) ? n : 0;
+        n += isSaved(t);
+    }
+    return 0;
 }
 
 QStringList WebSurface::tabUrls() const
 {
     QStringList urls;
     for (const Tab &t : m_tabs)
-        if (!t.popup && t.url.isValid() && !t.url.isEmpty() && t.url.scheme() != QLatin1String("about"))
+        if (isSaved(t))
             urls << QString::fromUtf8(t.url.toEncoded());
     return urls;
 }
@@ -475,6 +513,24 @@ void WebSurface::setRestoreTabs(const QStringList &urls)
         return;
     m_restoreTabs = urls;
     Q_EMIT restoreTabsChanged();
+}
+
+void WebSurface::setRestoreCurrent(int index)
+{
+    if (m_restoreCurrent == index)
+        return;
+    m_restoreCurrent = index;
+    Q_EMIT restoreTabsChanged();
+}
+
+bool WebSurface::isAnswering() const
+{
+    return std::any_of(m_tabs.cbegin(), m_tabs.cend(), [](const Tab &t) { return t.state & ZURF_STATE_ANSWERING; });
+}
+
+bool WebSurface::isBusy() const
+{
+    return std::any_of(m_tabs.cbegin(), m_tabs.cend(), [](const Tab &t) { return t.state != 0; });
 }
 
 void WebSurface::newTab(const QUrl &url)
@@ -541,6 +597,28 @@ void WebSurface::replyPermission(int requestId, bool allow)
     sendInts(ZURF_OP_PERMISSION_REPLY, {requestId, allow ? 1 : 0});
 }
 
+void WebSurface::replyScriptDialog(int requestId, bool accept, const QString &text)
+{
+    sendInts(ZURF_OP_SCRIPT_DIALOG_REPLY, {requestId, accept ? 1 : 0}, text.toUtf8());
+}
+
+void WebSurface::saveMedia(const QString &url)
+{
+    const QByteArray u = url.toUtf8();
+    if (u.size() < ZURF_MSG_MAX)
+        send(ZURF_OP_SAVE_MEDIA, u);
+}
+
+void WebSurface::dropFiles(qreal x, qreal y, const QList<QUrl> &files)
+{
+    QByteArrayList paths;
+    for (const QUrl &u : files)
+        if (u.isLocalFile())
+            paths << QFile::encodeName(u.toLocalFile());
+    if (!paths.isEmpty())
+        sendInts(ZURF_OP_DROP_FILES, {qRound(x), qRound(y)}, paths.join('\n'));
+}
+
 void WebSurface::cancelDownload(int downloadId)
 {
     sendInts(ZURF_OP_DOWNLOAD_CANCEL, {downloadId});
@@ -602,6 +680,12 @@ void WebSurface::startEngine()
 {
     if (!m_complete || !m_active || m_process)
         return;
+    // Two engines must not share a profile: the previous one may still be
+    // writing cookies and storage (its kill timer bounds the wait).
+    if (m_stopping && m_stopping->state() != QProcess::NotRunning) {
+        connect(m_stopping, &QProcess::finished, this, &WebSurface::startEngine, Qt::UniqueConnection);
+        return;
+    }
 
     const QString engine = resolvedEnginePath();
     if (engine.isEmpty()) {
@@ -660,8 +744,8 @@ void WebSurface::startEngine()
         QStringLiteral("--max-fps=%1").arg(m_maxFps),
     };
     if (m_session.isEmpty() && !m_restoreUsed && !m_restoreTabs.isEmpty()) {
-        m_session = QStringList{QString::fromUtf8(m_url.toEncoded())} + m_restoreTabs;
-        m_sessionCurrent = 0;
+        m_session = m_restoreTabs;
+        m_sessionCurrent = m_restoreCurrent >= 0 && m_restoreCurrent < m_session.size() ? m_restoreCurrent : 0;
     }
     m_restoreUsed = true;
     m_sessionExpected = 0;
@@ -672,7 +756,9 @@ void WebSurface::startEngine()
     if (m_memoryLimitMb > 0)
         args << QStringLiteral("--memory-limit-mb=%1").arg(m_memoryLimitMb);
     if (m_gpuRendering)
-        args << QStringLiteral("--gpu");
+        args << QStringLiteral("--gpu") << (m_dmaFailed ? QStringList() : DmaBufImport::engineArguments());
+    if (m_transparent)
+        args << QStringLiteral("--transparent");
     if (!m_jsJit)
         args << QStringLiteral("--no-jit");
 
@@ -710,6 +796,8 @@ void WebSurface::startEngine()
     m_sentVisible = -1;
     m_tabs.clear();
     m_activeTab = 0;
+    m_clipTextStale = m_clipAllStale = true;
+    m_composing = false;
 
     qCInfo(PRAJNA_WEB) << "starting" << engine << "profile" << m_profileDir;
     m_startClock.start();
@@ -737,6 +825,7 @@ void WebSurface::stopEngine(bool graceful)
             killTimer->setSingleShot(true);
             connect(killTimer, &QTimer::timeout, proc, &QProcess::kill);
             killTimer->start(4000);
+            m_stopping = proc;
             connect(proc, &QProcess::finished, proc, &QObject::deleteLater);
         } else {
             proc->kill();
@@ -755,6 +844,7 @@ void WebSurface::stopEngine(bool graceful)
     }
     m_in.clear();
     m_out.clear();
+    dropDmaBufs();
     if (m_shm) {
         munmap(m_shm, ZURF_SHM_SIZE);
         m_shm = nullptr;
@@ -774,7 +864,7 @@ void WebSurface::stopEngine(bool graceful)
         m_session.clear();
         m_sessionCurrent = 0;
         for (const Tab &t : std::as_const(m_tabs)) {
-            if (t.popup || !t.url.isValid() || t.url.isEmpty() || t.url.scheme() == QLatin1String("about"))
+            if (!isSaved(t))
                 continue;
             if (t.id == m_activeTab)
                 m_sessionCurrent = m_session.size();
@@ -789,8 +879,10 @@ void WebSurface::stopEngine(bool graceful)
     m_activeTab = 0;
     if (hadPopup)
         Q_EMIT popupOpenChanged();
-    if (hadTabs)
+    if (hadTabs) {
         Q_EMIT tabsChanged();
+        Q_EMIT tabStateChanged();
+    }
     if (m_loading) {
         m_loading = false;
         Q_EMIT loadStateChanged();
@@ -869,8 +961,25 @@ void WebSurface::onReadable()
 {
     char buf[65536];
     for (;;) {
-        const ssize_t n = ::read(m_fd, buf, sizeof(buf));
+        // like read(), plus the file descriptors of dma-buf frames
+        alignas(cmsghdr) char ctl[CMSG_SPACE(sizeof(int) * 4)];
+        iovec iov{buf, sizeof(buf)};
+        msghdr msg{};
+        msg.msg_iov = &iov;
+        msg.msg_iovlen = 1;
+        msg.msg_control = ctl;
+        msg.msg_controllen = sizeof(ctl);
+        const ssize_t n = ::recvmsg(m_fd, &msg, MSG_CMSG_CLOEXEC);
         if (n > 0) {
+            for (cmsghdr *c = CMSG_FIRSTHDR(&msg); c; c = CMSG_NXTHDR(&msg, c)) {
+                if (c->cmsg_level != SOL_SOCKET || c->cmsg_type != SCM_RIGHTS)
+                    continue;
+                for (size_t i = 0; i < (c->cmsg_len - CMSG_LEN(0)) / sizeof(int); ++i) {
+                    int fd;
+                    memcpy(&fd, CMSG_DATA(c) + i * sizeof(int), sizeof(int));
+                    m_inFds << fd;
+                }
+            }
             m_in.append(buf, n);
             continue;
         }
@@ -914,13 +1023,15 @@ void WebSurface::handleEvent(quint8 op, const QByteArray &p)
             m_shmPath.clear();
         }
         sendPrefs();
+        if (m_zoomPercent != 100)
+            sendInts(ZURF_OP_SET_ZOOM, {m_zoomPercent});
         m_sentSize = {};
         m_sentScale = 0;
         sendGeometry();
         sendVisibility();
         sendInts(ZURF_OP_FOCUS, {hasActiveFocus() ? 1 : 0});
         if (hasActiveFocus())
-            pushClipboard();
+            pushClipboard(false);
         restoreSession();
         qCInfo(PRAJNA_WEB) << "engine ready in" << m_startClock.elapsed() << "ms";
         Q_EMIT runningChanged();
@@ -937,6 +1048,28 @@ void WebSurface::handleEvent(quint8 op, const QByteArray &p)
         m_frameDirty = true;
         update();
         break;
+    case ZURF_EV_DMABUF: {
+        DmaBuf b;
+        b.size = QSize(readI32(p, 1), readI32(p, 2));
+        b.format = quint32(readI32(p, 3));
+        b.modifier = quint64(readI64(p, 20));
+        const int planes = readI32(p, 4);
+        for (int i = 0; i < planes && !m_inFds.isEmpty(); ++i)
+            b.planes << DmaBuf::Plane{m_inFds.takeFirst(), quint32(readI32(p, 7 + 2 * i)), quint32(readI32(p, 8 + 2 * i))};
+        m_dmaBufs.insert(m_dmaBase + readI32(p, 0), b);
+        break;
+    }
+    case ZURF_EV_DMABUF_FRAME:
+        if (!m_loggedFrame) {
+            m_loggedFrame = true;
+            qCInfo(PRAJNA_WEB) << "first frame in" << m_startClock.elapsed() << "ms, zero-copy";
+        }
+        showDmaBuf(m_dmaBase + readI32(p, 0));
+        break;
+    case ZURF_EV_DMABUF_GONE: {
+        m_dmaBufs.take(m_dmaBase + readI32(p, 0)).close();
+        break;
+    }
     case ZURF_EV_TITLE: {
         const int id = readI32(p, 0);
         const QString t = QString::fromUtf8(p.mid(4));
@@ -1005,6 +1138,7 @@ void WebSurface::handleEvent(quint8 op, const QByteArray &p)
         if (i >= 0) {
             m_tabs.removeAt(i);
             Q_EMIT tabsChanged();
+            Q_EMIT tabStateChanged();
         }
         if (hadPopup != isPopupOpen())
             Q_EMIT popupOpenChanged();
@@ -1113,6 +1247,47 @@ void WebSurface::handleEvent(quint8 op, const QByteArray &p)
             cb.call({QJSValue(QString::fromUtf8(p.mid(4)))});
         break;
     }
+    case ZURF_EV_SCRIPT_DIALOG: {
+        const QList<QByteArray> parts = p.mid(8).split('\0');
+        Q_EMIT scriptDialogRequested(readI32(p, 0),
+                                     readI32(p, 1),
+                                     QString::fromUtf8(parts.value(0)),
+                                     QString::fromUtf8(parts.value(1)),
+                                     QUrl::fromEncoded(parts.value(2)));
+        break;
+    }
+    case ZURF_EV_REQUESTS_GONE:
+        Q_EMIT requestWithdrawn(readI32(p, 0));
+        break;
+    case ZURF_EV_IME_CURSOR: {
+        const QRect r(readI32(p, 0), readI32(p, 1), readI32(p, 2), readI32(p, 3));
+        if (r != m_imeCursor) {
+            m_imeCursor = r;
+            updateInputMethod(Qt::ImCursorRectangle);
+        }
+        break;
+    }
+    case ZURF_EV_TAB_STATE: {
+        const int i = indexOfTab(readI32(p, 0));
+        if (i < 0)
+            break;
+        const int state = readI32(p, 1);
+        const bool answeringChanged = (state ^ m_tabs[i].state) & ZURF_STATE_ANSWERING;
+        m_tabs[i].state = state;
+        if (answeringChanged)
+            Q_EMIT tabsChanged();
+        Q_EMIT tabStateChanged();
+        break;
+    }
+    case ZURF_EV_ANSWER_READY: {
+        const int i = indexOfTab(readI32(p, 0));
+        if (i >= 0)
+            Q_EMIT answerReady(i);
+        break;
+    }
+    case ZURF_EV_DROP_RESULT:
+        Q_EMIT dropFinished(readI32(p, 0));
+        break;
     case ZURF_EV_CRASHED:
         Q_EMIT engineCrashed();
         break;
@@ -1184,29 +1359,46 @@ void WebSurface::sendVisibility()
     }
 }
 
-void WebSurface::pushClipboard()
+// Gives the engine our clipboard, if it changed since last time. Text goes
+// along whenever the page gets the focus, for "paste" buttons; everything
+// else (reading and encoding a screenshot takes a while on this thread, the
+// shell's) only when the user actually pastes.
+void WebSurface::pushClipboard(bool forPaste)
 {
-    if (!m_ready)
+    if (!m_ready || !(forPaste ? m_clipAllStale : m_clipTextStale))
         return;
     const QMimeData *md = QGuiApplication::clipboard()->mimeData();
     if (!md)
         return;
     QByteArray blob;
+    m_clipTextStale = false;
+    if (forPaste)
+        m_clipAllStale = false;
+    const auto add = [&blob](const QByteArray &mime, const QByteArray &data) {
+        if (blob.size() + data.size() < kMaxClipboardBytes)
+            appendBlobEntry(blob, mime, data);
+    };
     if (md->hasText())
-        appendBlobEntry(blob, "text/plain;charset=utf-8", md->text().toUtf8());
+        add("text/plain;charset=utf-8", md->text().toUtf8());
+    if (!forPaste) {
+        if (md->hasText())
+            send(ZURF_OP_CLIPBOARD_SET, blob);
+        else
+            send(ZURF_OP_CLIPBOARD_SET); // not the previous content
+        return;
+    }
     if (md->hasFormat(QStringLiteral("text/html")))
-        appendBlobEntry(blob, "text/html", md->data(QStringLiteral("text/html")));
+        add("text/html", md->data(QStringLiteral("text/html")));
     if (md->hasFormat(QStringLiteral("image/png"))) {
         const QByteArray png = md->data(QStringLiteral("image/png"));
-        if (png.size() < kMaxClipboardBytes)
-            appendBlobEntry(blob, "image/png", png);
+        add("image/png", png);
     } else if (md->hasImage()) {
         const QImage img = qvariant_cast<QImage>(md->imageData());
         QByteArray png;
         QBuffer buf(&png);
         buf.open(QIODevice::WriteOnly);
-        if (!img.isNull() && img.save(&buf, "PNG") && png.size() < kMaxClipboardBytes)
-            appendBlobEntry(blob, "image/png", png);
+        if (!img.isNull() && img.save(&buf, "PNG"))
+            add("image/png", png);
     }
     send(ZURF_OP_CLIPBOARD_SET, blob);
 }
@@ -1288,8 +1480,86 @@ WebSurface::CopyResult WebSurface::copyFrame(FrameTexture *texture)
     return CopyResult::Torn;
 }
 
+// ---- zero-copy frames ----
+
+void WebSurface::showDmaBuf(int id)
+{
+    if (m_dmaCurrent == id)
+        return;
+    // a frame that never made it to the screen
+    if (m_dmaCurrent >= 0 && m_dmaCurrent != m_dmaShown)
+        releaseDmaBuf(m_dmaCurrent);
+    m_dmaCurrent = id;
+    update();
+}
+
+void WebSurface::releaseDmaBuf(int id)
+{
+    if (id > m_dmaBase) // else: of an engine that is gone
+        sendInts(ZURF_OP_DMABUF_RELEASE, {id - m_dmaBase});
+}
+
+void WebSurface::dropDmaBufs()
+{
+    m_dmaBase += 1000000;
+    for (DmaBuf &b : m_dmaBufs)
+        b.close();
+    m_dmaBufs.clear();
+    for (int fd : std::as_const(m_inFds))
+        ::close(fd);
+    m_inFds.clear();
+    m_dmaCurrent = m_dmaShown = -1;
+}
+
+QSGNode *WebSurface::paintDmaBuf(QSGNode *oldNode)
+{
+    auto *node = dynamic_cast<DmaBufNode *>(oldNode);
+    if (!node) {
+        delete oldNode; // from the shared-memory path
+        node = new DmaBufNode(window());
+        m_dmaShown = -1;
+    }
+    const auto it = m_dmaBufs.constFind(m_dmaCurrent);
+    if (it != m_dmaBufs.constEnd() && (m_dmaCurrent != m_dmaShown || !node->texture())) {
+        const auto *renderer = window()->rendererInterface();
+        if (renderer->graphicsApi() != QSGRendererInterface::OpenGL || !node->show(m_dmaCurrent, *it)) {
+            qCWarning(PRAJNA_WEB) << "cannot show the engine's GPU buffers, going back to shared memory";
+            m_dmaFailed = true;
+            QMetaObject::invokeMethod(this, &WebSurface::restartEngine, Qt::QueuedConnection);
+            delete node;
+            return nullptr;
+        }
+        m_frameSize = it->size;
+        // The previous buffer may be drawn in again. The GPU still reading
+        // it is not a problem: the kernel orders the two (implicit sync).
+        if (m_dmaShown >= 0 && m_dmaShown != m_dmaCurrent)
+            QMetaObject::invokeMethod(this, [this, id = m_dmaShown] { releaseDmaBuf(id); }, Qt::QueuedConnection);
+        m_dmaShown = m_dmaCurrent;
+    }
+    node->keepOnly(m_dmaBufs);
+    if (!node->texture()) {
+        delete node;
+        return nullptr;
+    }
+    m_frameResident = true;
+    const qreal dpr = devicePixelRatio();
+    node->setRect(QRectF(0, 0, m_frameSize.width() / dpr, m_frameSize.height() / dpr));
+    return node;
+}
+
 QSGNode *WebSurface::updatePaintNode(QSGNode *oldNode, UpdatePaintNodeData *)
 {
+    if (dynamic_cast<DmaBufNode *>(oldNode) || m_dmaCurrent >= 0) {
+        if (m_sentVisible == 0)
+            return oldNode;
+        if (window() && (m_dmaCurrent >= 0 || (!m_frameDirty && oldNode)))
+            return paintDmaBuf(oldNode); // (a stopped engine's last frame stays)
+        delete oldNode;
+        oldNode = nullptr;
+        m_textureDirty = true;
+        if (!window())
+            return nullptr;
+    }
     auto *node = static_cast<QSGSimpleTextureNode *>(oldNode);
     if (m_sentVisible == 0) {
         // hidden: keep what's on the GPU (if anything), copy nothing, and
@@ -1435,11 +1705,21 @@ static int protoButton(Qt::MouseButton b)
 // tab shortcuts (switching/closing only when there are tabs).
 bool WebSurface::isHostShortcut(QKeyEvent *ke) const
 {
-    if (ke->matches(QKeySequence::Find) || ke->matches(QKeySequence::AddTab))
+    const auto mods = ke->modifiers() & ~Qt::KeypadModifier;
+    const bool ctrl = mods & Qt::ControlModifier;
+    if (ke->matches(QKeySequence::Find) || ke->matches(QKeySequence::AddTab) || ke->matches(QKeySequence::Refresh)
+        || ke->matches(QKeySequence::ZoomIn) || ke->matches(QKeySequence::ZoomOut))
+        return true;
+    if (mods == Qt::ControlModifier && (ke->key() == Qt::Key_0 || ke->key() == Qt::Key_Equal || ke->key() == Qt::Key_L || ke->key() == Qt::Key_R))
+        return true;
+    if (mods == (Qt::ControlModifier | Qt::ShiftModifier) && ke->key() == Qt::Key_R)
+        return true;
+    if (mods == Qt::AltModifier && (ke->key() == Qt::Key_Left || ke->key() == Qt::Key_Right))
         return true;
     if (m_tabs.size() < 2)
         return false;
-    const bool ctrl = ke->modifiers() & Qt::ControlModifier;
+    if (mods == Qt::ControlModifier && ke->key() >= Qt::Key_1 && ke->key() <= Qt::Key_9)
+        return true;
     return ke->matches(QKeySequence::Close) || ke->matches(QKeySequence::NextChild) || ke->matches(QKeySequence::PreviousChild)
         || (ctrl && (ke->key() == Qt::Key_PageUp || ke->key() == Qt::Key_PageDown || ke->key() == Qt::Key_Backtab));
 }
@@ -1516,6 +1796,17 @@ void WebSurface::hoverLeaveEvent(QHoverEvent *)
 void WebSurface::wheelEvent(QWheelEvent *e)
 {
     const QPointF p = e->position();
+    if (e->modifiers() & Qt::ControlModifier) {
+        // zoom, a step per wheel notch (touchpads send fractions of one)
+        m_wheelAccum += e->angleDelta().y();
+        const int steps = m_wheelAccum / 120;
+        m_wheelAccum -= steps * 120;
+        if (steps)
+            Q_EMIT zoomStepRequested(steps);
+        e->accept();
+        return;
+    }
+    m_wheelAccum = 0;
     const bool precise = !e->pixelDelta().isNull();
     QPointF d = precise ? QPointF(e->pixelDelta()) : QPointF(e->angleDelta());
     if (e->inverted())
@@ -1558,7 +1849,7 @@ void WebSurface::sendKey(QKeyEvent *e, bool down)
         }
     }
     if (down && chord && (mods & ZURF_MOD_CTRL) && (keysym == XKB_KEY_v || keysym == XKB_KEY_V))
-        pushClipboard(); // make sure the page pastes what the user just copied
+        pushClipboard(true); // make sure the page pastes what the user just copied
 
     sendInts(ZURF_OP_KEY_NATIVE, {qint32(keysym), qint32(keycode), down ? 1 : 0, mods});
 }
@@ -1577,8 +1868,20 @@ void WebSurface::keyReleaseEvent(QKeyEvent *e)
 
 void WebSurface::inputMethodEvent(QInputMethodEvent *e)
 {
-    if (!e->commitString().isEmpty())
-        insertText(e->commitString());
+    if (!e->commitString().isEmpty()) {
+        m_composing = false;
+        send(ZURF_OP_IME_COMMIT, e->commitString().toUtf8());
+    }
+    const QString preedit = e->preeditString();
+    if (!preedit.isEmpty() || m_composing) {
+        qsizetype cursor = preedit.size();
+        for (const auto &a : e->attributes())
+            if (a.type == QInputMethodEvent::Cursor)
+                cursor = qBound(qsizetype(0), qsizetype(a.start), preedit.size());
+        m_composing = !preedit.isEmpty();
+        // the engine counts characters, Qt UTF-16 units
+        sendInts(ZURF_OP_IME_PREEDIT, {qint32(QStringView(preedit).left(cursor).toUcs4().size())}, preedit.toUtf8());
+    }
     e->accept();
 }
 
@@ -1590,7 +1893,7 @@ QVariant WebSurface::inputMethodQuery(Qt::InputMethodQuery query) const
     case Qt::ImHints:
         return int(Qt::ImhNone);
     case Qt::ImCursorRectangle:
-        return QRectF(0, height() - 1, 1, 1);
+        return m_imeCursor.isValid() ? QRectF(m_imeCursor) : QRectF(0, height() - 1, 1, 1);
     default:
         return QQuickItem::inputMethodQuery(query);
     }
@@ -1600,7 +1903,61 @@ void WebSurface::focusInEvent(QFocusEvent *e)
 {
     QQuickItem::focusInEvent(e);
     sendInts(ZURF_OP_FOCUS, {1});
-    pushClipboard();
+    pushClipboard(false);
+}
+
+// ---------------------------------------------------------------------------
+// drag and drop
+
+static bool canDrop(const QMimeData *md)
+{
+    const auto urls = md->urls();
+    return md->hasText() || std::any_of(urls.cbegin(), urls.cend(), [](const QUrl &u) { return u.isLocalFile(); });
+}
+
+void WebSurface::setDropActive(bool on)
+{
+    if (m_dropActive == on)
+        return;
+    m_dropActive = on;
+    Q_EMIT dropActiveChanged();
+}
+
+void WebSurface::dragEnterEvent(QDragEnterEvent *e)
+{
+    const bool ok = m_ready && canDrop(e->mimeData());
+    setDropActive(ok);
+    if (ok) {
+        e->setDropAction(Qt::CopyAction);
+        e->accept();
+    } else {
+        e->ignore();
+    }
+}
+
+void WebSurface::dragMoveEvent(QDragMoveEvent *e)
+{
+    e->setDropAction(Qt::CopyAction);
+    e->setAccepted(m_dropActive);
+}
+
+void WebSurface::dragLeaveEvent(QDragLeaveEvent *)
+{
+    setDropActive(false);
+}
+
+void WebSurface::dropEvent(QDropEvent *e)
+{
+    setDropActive(false);
+    forceActiveFocus(Qt::MouseFocusReason);
+    QList<QUrl> files = e->mimeData()->urls();
+    files.removeIf([](const QUrl &u) { return !u.isLocalFile(); });
+    if (!files.isEmpty())
+        dropFiles(e->position().x(), e->position().y(), files);
+    else if (e->mimeData()->hasText())
+        insertText(e->mimeData()->text()); // at the caret, like a paste
+    e->setDropAction(Qt::CopyAction);
+    e->accept();
 }
 
 void WebSurface::focusOutEvent(QFocusEvent *e)

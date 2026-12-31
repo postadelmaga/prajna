@@ -25,7 +25,8 @@ PlasmaExtras.Menu {
     readonly property bool editable: flags & WebSurface.ContextEditable
     readonly property bool hasSelection: flags & WebSurface.ContextSelection
     readonly property bool hasLink: link !== ""
-    readonly property bool hasMedia: mediaUrl !== "" && !mediaUrl.startsWith("data:") && !mediaUrl.startsWith("blob:")
+    readonly property bool canSave: mediaUrl !== ""
+    readonly property bool hasMedia: canSave && !mediaUrl.startsWith("data:") && !mediaUrl.startsWith("blob:")
 
     signal reloadRequested()
     signal newTabRequested(string url)
@@ -87,6 +88,13 @@ PlasmaExtras.Menu {
     }
 
     PlasmaExtras.MenuItem {
+        text: contextMenu.flags & WebSurface.ContextImage ? i18n("Save Image") : i18n("Save Media")
+        icon: "document-save"
+        visible: contextMenu.canSave
+        onClicked: webviewItem.saveMedia(contextMenu.mediaUrl)
+    }
+
+    PlasmaExtras.MenuItem {
         text: i18n("Open Media in Browser")
         icon: "image-x-generic"
         visible: contextMenu.hasMedia
@@ -102,7 +110,7 @@ PlasmaExtras.Menu {
 
     PlasmaExtras.MenuItem {
         separator: true
-        visible: contextMenu.hasLink || contextMenu.hasMedia
+        visible: contextMenu.hasLink || contextMenu.canSave
     }
 
     PlasmaExtras.MenuItem {

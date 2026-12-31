@@ -54,7 +54,7 @@ KCM.SimpleKCM {
         Hint {
             text: page.cfg_loadOnStartup
                 ? i18n("The chat stays loaded while \"Load when Plasma starts\" is on.")
-                : i18n("While the popup is closed the page is paused; after this time the engine stops and all its memory is freed. Your login is kept.")
+                : i18n("While the popup is closed the page is paused; after this time the engine stops and all its memory is freed, unless an answer, a draft, a call or a download would be lost. Your login is kept.")
         }
 
         Kirigami.Separator {

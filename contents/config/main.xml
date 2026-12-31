@@ -21,7 +21,7 @@
       <default></default>
     </entry>
     <entry name="lastFavIcon" type="String">
-      <label>Last successfully loaded favicon URL</label>
+      <label>Before 3.2: last favicon URL (tells an upgrade from a first run)</label>
       <default></default>
     </entry>
     <entry name="showDuckDuckGoChat" type="Bool">
@@ -72,28 +72,13 @@
     <entry name="hideHeader" type="Bool">
       <default>false</default>
     </entry>
-    <entry name="hideKeepOpen" type="Bool">
-      <default>false</default>
-    </entry>
     <entry name="hideCustomURL" type="Bool">
-      <default>false</default>
-    </entry>
-    <entry name="hidePrintButton" type="Bool">
       <default>false</default>
     </entry>
     <entry name="hideCloseButton" type="Bool">
       <default>false</default>
     </entry>
-    <entry name="hideHomeButton" type="Bool">
-      <default>false</default>
-    </entry>
     <entry name="hideNavigationButtons" type="Bool">
-      <default>false</default>
-    </entry>
-    <entry name="hideRefreshButton" type="Bool">
-      <default>false</default>
-    </entry>
-    <entry name="hideDownloadButton" type="Bool">
       <default>false</default>
     </entry>
     <entry name="microphoneEnabled" type="Bool">
@@ -134,14 +119,6 @@
     <entry name="playbackRequiresUserGesture" type="Bool">
       <label>Require user gesture for media playback</label>
       <default>false</default>
-    </entry>
-    <entry name="dialogWidth" type="Int">
-      <label>Last saved dialog width</label>
-      <default>0</default>
-    </entry>
-    <entry name="dialogHeight" type="Int">
-      <label>Last saved dialog height</label>
-      <default>0</default>
     </entry>
     <entry name="notificationsEnabled" type="Bool">
       <label>Allow notifications from websites</label>
@@ -185,8 +162,38 @@
       <label>Reopen the tabs of the last session</label>
       <default>true</default>
     </entry>
+    <entry name="sessionTabs" type="StringList">
+      <label>Addresses of the open tabs (saved session)</label>
+      <default></default>
+    </entry>
+    <entry name="sessionCurrent" type="Int">
+      <label>Index of the tab in front in sessionTabs</label>
+      <default>0</default>
+    </entry>
+    <entry name="welcomeDone" type="Bool">
+      <label>The user picked the sites on the first run</label>
+      <default>false</default>
+    </entry>
+    <entry name="zoomPercent" type="Int">
+      <label>Page zoom</label>
+      <default>100</default>
+      <min>30</min>
+      <max>300</max>
+    </entry>
+    <entry name="notifyAnswer" type="Bool">
+      <label>Notify when an answer arrives while the popup is closed</label>
+      <default>true</default>
+    </entry>
+    <entry name="askShortcut" type="String">
+      <label>Global shortcut that asks about the selected text (empty = none)</label>
+      <default></default>
+    </entry>
+    <entry name="sitePermissions" type="StringList">
+      <label>What each site was allowed or denied: origin|permission|1 or 0</label>
+      <default></default>
+    </entry>
     <entry name="openTabs" type="StringList">
-      <label>Addresses of the open tabs after the first (saved session)</label>
+      <label>Before 3.2: open tabs after the first (read once, then replaced by sessionTabs)</label>
       <default></default>
     </entry>
     <entry name="gpuRendering" type="Bool">

@@ -15,6 +15,7 @@
 #include <QQuickItem>
 #include <QUrl>
 #include <QVariantList>
+#include "dmabuf.h"
 #include <atomic>
 #include <QtQml/qqmlregistration.h>
 
@@ -70,13 +71,26 @@ class WebSurface : public QQuickItem
     Q_PROPERTY(int currentTab READ currentTab NOTIFY tabsChanged)
     // Addresses of the open tabs, sign-in popups excluded (to save a session).
     Q_PROPERTY(QStringList tabUrls READ tabUrls NOTIFY tabsChanged)
-    // Extra tabs to open, after `url`, the first time the engine starts (a
-    // saved session). Later restarts (idle unload, crash, settings) restore
-    // the tabs that were open at that moment instead.
+    // The current tab's index in tabUrls (0 if it isn't there).
+    Q_PROPERTY(int currentTabUrl READ currentTabUrl NOTIFY tabsChanged)
+    // Tabs to open instead of `url` the first time the engine starts (a
+    // saved session), and the index of the one to show. Later restarts (idle
+    // unload, crash, settings) restore the tabs that were open then instead.
     Q_PROPERTY(QStringList restoreTabs READ restoreTabs WRITE setRestoreTabs NOTIFY restoreTabsChanged)
+    Q_PROPERTY(int restoreCurrent READ restoreCurrent WRITE setRestoreCurrent NOTIFY restoreTabsChanged)
+    // Some tab is receiving an answer / stopping the engine now would lose
+    // something (an answer, unsent text, a call, playing sound).
+    Q_PROPERTY(bool answering READ isAnswering NOTIFY tabStateChanged)
+    Q_PROPERTY(bool busy READ isBusy NOTIFY tabStateChanged)
+    // Page zoom in percent, for every tab.
+    Q_PROPERTY(int zoomPercent READ zoomPercent WRITE setZoomPercent NOTIFY zoomPercentChanged)
+    // Something that can be dropped here is being dragged over the page.
+    Q_PROPERTY(bool dropActive READ isDropActive NOTIFY dropActiveChanged)
     // Diagnostic: a frame copy is held in this process (false while the view
     // is hidden: the copy is released, the engine keeps the frame).
     Q_PROPERTY(bool frameResident READ isFrameResident)
+    // Diagnostic: frames are the engine's own GPU buffers, not copies.
+    Q_PROPERTY(bool zeroCopy READ isZeroCopy)
 
     // preferences (applied live)
     Q_PROPERTY(QString userAgent READ userAgent WRITE setUserAgent NOTIFY prefsChanged)
@@ -128,6 +142,20 @@ public:
     };
     Q_ENUM(DownloadState)
 
+    enum ScriptDialog {
+        DialogConfirm = 1,
+        DialogPrompt = 2,
+    };
+    Q_ENUM(ScriptDialog)
+
+    enum DropResult {
+        DropOk = 0,
+        DropRefused = 1,
+        DropTooBig = 2,
+        DropUnreadable = 3,
+    };
+    Q_ENUM(DropResult)
+
     explicit WebSurface(QQuickItem *parent = nullptr);
     ~WebSurface() override;
 
@@ -160,8 +188,17 @@ public:
     QVariantList tabs() const;
     int currentTab() const { return indexOfTab(m_activeTab); }
     QStringList tabUrls() const;
+    int currentTabUrl() const;
     QStringList restoreTabs() const { return m_restoreTabs; }
     void setRestoreTabs(const QStringList &urls);
+    int restoreCurrent() const { return m_restoreCurrent; }
+    void setRestoreCurrent(int index);
+    bool isAnswering() const;
+    bool isBusy() const;
+    int zoomPercent() const { return m_zoomPercent; }
+    void setZoomPercent(int percent);
+    bool isDropActive() const { return m_dropActive; }
+    bool isZeroCopy() const { return m_dmaCurrent >= 0; }
     bool isFrameResident() const { return m_frameResident.load(); }
 
     QString userAgent() const { return m_userAgent; }
@@ -205,6 +242,11 @@ public:
     Q_INVOKABLE void cycleTab(int delta); // +1 next, -1 previous, wrapping
     Q_INVOKABLE void replyFileChooser(int requestId, const QList<QUrl> &files);
     Q_INVOKABLE void replyPermission(int requestId, bool allow);
+    // `text` is a prompt()'s answer; ignored for confirm().
+    Q_INVOKABLE void replyScriptDialog(int requestId, bool accept, const QString &text = QString());
+    // Downloads an image or media file of the page (blob: and data: too).
+    Q_INVOKABLE void saveMedia(const QString &url);
+    Q_INVOKABLE void dropFiles(qreal x, qreal y, const QList<QUrl> &files);
     Q_INVOKABLE void cancelDownload(int downloadId);
     Q_INVOKABLE void copyToClipboard(const QString &text);
     Q_INVOKABLE void restartEngine();
@@ -227,7 +269,16 @@ Q_SIGNALS:
     void tabsChanged();
     void restoreTabsChanged();
     void prefsChanged();
+    void tabStateChanged();
+    void zoomPercentChanged();
+    void dropActiveChanged();
 
+    // confirm() / prompt() of a page: answer with replyScriptDialog().
+    void scriptDialogRequested(int requestId, int kind, const QString &message, const QString &defaultText, const QUrl &page);
+    void requestWithdrawn(int requestId); // its tab is gone
+    void answerReady(int tabIndex);
+    void dropFinished(int result);
+    void zoomStepRequested(int step); // Ctrl+wheel: +1 / -1
     void fileChooserRequested(int requestId, bool multiple, const QStringList &mimeTypes);
     void permissionRequested(int requestId, int kind, const QString &origin);
     void notificationReceived(const QString &title, const QString &body);
@@ -260,6 +311,10 @@ protected:
     QVariant inputMethodQuery(Qt::InputMethodQuery query) const override;
     void focusInEvent(QFocusEvent *e) override;
     void focusOutEvent(QFocusEvent *e) override;
+    void dragEnterEvent(QDragEnterEvent *e) override;
+    void dragMoveEvent(QDragMoveEvent *e) override;
+    void dragLeaveEvent(QDragLeaveEvent *e) override;
+    void dropEvent(QDropEvent *e) override;
 
 private:
     void startEngine();
@@ -273,7 +328,8 @@ private:
     void sendPrefs();
     void sendGeometry();
     void sendVisibility();
-    void pushClipboard();
+    void pushClipboard(bool forPaste);
+    void setDropActive(bool on);
     enum class CopyResult { Copied, NoFrame, Torn };
     CopyResult copyFrame(FrameTexture *texture);
     qreal devicePixelRatio() const;
@@ -292,7 +348,7 @@ private:
     QByteArray m_out;
     QString m_shmPath;
     void *m_shm = nullptr;
-    QTimer *m_killTimer = nullptr;
+    QPointer<QProcess> m_stopping; // previous engine, still saving its data
     QTimer *m_restartTimer = nullptr;
     int m_crashCount = 0;
 
@@ -307,6 +363,19 @@ private:
     QRect m_pendingDamage;        // reported by the engine, not yet copied
     bool m_pendingFull = true;    // next copy must take the whole frame
     std::atomic<bool> m_frameResident{false};
+
+    // zero-copy frames: the engine's buffers by id, the one to show and the
+    // one on screen (-1 = none). Same threading as above.
+    QHash<int, DmaBuf> m_dmaBufs;
+    QList<int> m_inFds; // received, not yet claimed by a ZURF_EV_DMABUF
+    int m_dmaBase = 0; // makes the engine's ids unique across restarts
+    int m_dmaCurrent = -1;
+    int m_dmaShown = -1;
+    bool m_dmaFailed = false; // the driver refused one: shared memory only
+    void showDmaBuf(int id);
+    void releaseDmaBuf(int id);
+    void dropDmaBufs();
+    QSGNode *paintDmaBuf(QSGNode *oldNode);
 
     // state
     bool m_active = true;
@@ -333,7 +402,9 @@ private:
         bool popup = false;
         QString title;
         QUrl url;
+        int state = 0; // ZURF_STATE_*
     };
+    static bool isSaved(const Tab &t); // belongs in a session
     int indexOfTab(int id) const;
     bool isHostShortcut(QKeyEvent *ke) const;
     void restoreSession();
@@ -344,7 +415,16 @@ private:
     int m_sessionCurrent = 0;
     int m_sessionExpected = 0; // tab count once restored (0 = not restoring)
     QStringList m_restoreTabs;
+    int m_restoreCurrent = 0;
     bool m_restoreUsed = false;
+    int m_zoomPercent = 100;
+    int m_wheelAccum = 0;
+    bool m_dropActive = false;
+    QRect m_imeCursor;
+    bool m_composing = false;
+    // what the engine's clipboard lacks of ours
+    bool m_clipTextStale = true;
+    bool m_clipAllStale = true;
     // start-up timeline, logged once per engine start
     QElapsedTimer m_startClock;
     bool m_loggedFrame = false;

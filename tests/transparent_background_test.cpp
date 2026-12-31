@@ -11,6 +11,12 @@
 // sliced: no long main-thread task on a large page. Run with
 // QT_QPA_PLATFORM=offscreen; no network needed.
 
+#include <QFile>
+#include <QTemporaryDir>
+#include <arpa/inet.h>
+#include <netinet/in.h>
+#include <sys/socket.h>
+#include <unistd.h>
 #include <QGuiApplication>
 #include <QJSValue>
 #include <QQmlComponent>
@@ -204,6 +210,46 @@ private Q_SLOTS:
         // (the first read of a slice may also pay a pending style/layout
         // recalculation of the page itself: allow for slow runners)
         QVERIFY2(maxFrame < 60, "a catch-all walk blocked the main thread");
+    }
+
+    // The first tab is created see-through. A page still waiting for a script
+    // paints nothing of its own yet: it must not show WebKit's white.
+    void firstTabIsBornTransparent()
+    {
+        const int sock = ::socket(AF_INET, SOCK_STREAM, 0); // accepts, never answers
+        sockaddr_in addr{};
+        addr.sin_family = AF_INET;
+        addr.sin_addr.s_addr = htonl(INADDR_LOOPBACK);
+        socklen_t len = sizeof(addr);
+        QVERIFY(::bind(sock, reinterpret_cast<sockaddr *>(&addr), len) == 0 && ::listen(sock, 4) == 0);
+        QVERIFY(::getsockname(sock, reinterpret_cast<sockaddr *>(&addr), &len) == 0);
+        QTemporaryDir dir;
+        QFile page(dir.filePath(QStringLiteral("slow.html")));
+        QVERIFY(page.open(QIODevice::WriteOnly));
+        page.write("<!doctype html><title>slow</title><style>body{margin:0;background:#262624}</style><p>hi<script src='http://127.0.0.1:" + QByteArray::number(ntohs(addr.sin_port)) + "/x'></script>");
+        page.close();
+
+        QQmlEngine engine;
+        engine.addImportPath(QStringLiteral(PRAJNA_QML_IMPORT_DIR));
+        QQmlComponent c(&engine);
+        c.setData("import QtQuick\nimport io.github.postadelmaga.prajna\nWebSurface { width: 200; height: 200; gpuRendering: true; darkMode: true; transparentBackground: true }", QUrl());
+        QObject *obj = c.beginCreate(engine.rootContext());
+        QScopedPointer<QQuickItem> web(qobject_cast<QQuickItem *>(obj));
+        QVERIFY(web);
+        web->setProperty("profileDirectory", dir.filePath(QStringLiteral("profile")));
+        web->setProperty("url", QUrl::fromLocalFile(page.fileName()));
+        QQuickWindow window;
+        window.setColor(QColor(10, 200, 30));
+        window.resize(200, 200);
+        web->setParentItem(window.contentItem());
+        c.completeCreate();
+        window.show();
+        QTRY_COMPARE_WITH_TIMEOUT(web->property("title").toString(), QStringLiteral("slow"), 15000);
+        QTRY_VERIFY_WITH_TIMEOUT(web->property("frameResident").toBool(), 5000);
+        QTest::qWait(1000);
+        QCOMPARE(window.grabWindow().pixelColor(190, 190), QColor(10, 200, 30));
+        web.reset();
+        ::close(sock);
     }
 };
 

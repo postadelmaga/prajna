@@ -5,8 +5,9 @@
  * engine_wpe_main.c, ported from libwpe/wpebackend-fdo to the WPE Platform
  * API (WPEWebKit >= 2.48), which is what current distributions ship.
  *
- * Frames travel as pixels: our WPEDisplay advertises no DRM device and no
- * EGL display, so WebKit hands ZView::render_buffer WPEBufferSHM buffers
+ * With a host on the same GPU (--dmabuf-device) frames travel as dma-bufs,
+ * see publish_dmabuf(). Otherwise they travel as pixels: our WPEDisplay
+ * advertises no DRM device and no EGL display, so WebKit hands ZView::render_buffer WPEBufferSHM buffers
  * (read back from its compositor) that are copied into the shm slot. The web
  * process paints and composites with Skia either on the integrated GPU
  * (--gpu: a surfaceless EGL context on its render node) or on the CPU with
@@ -25,6 +26,7 @@
 #include <stdlib.h>
 #include <string.h>
 #include <sys/mman.h>
+#include <sys/socket.h>
 #include <sys/stat.h>
 #include <unistd.h>
 
@@ -32,7 +34,9 @@
 #include <wpe/webkit.h>
 #include <wpe/wpe-platform.h>
 
+#include "activity_js.h"
 #include "clear_background_js.h"
+#include "drop_files_js.h"
 #include "engine_proto.h"
 
 #define MAX_TABS 16
@@ -48,12 +52,23 @@ typedef struct tab {
   char *pending_url; /* background tab not loaded yet: load when shown */
   WebKitWebView *view;
   WPEView *wview;
+  /* page activity (activity.js) */
+  int draft, answering, got_text;
+  int state; /* ZURF_STATE_* last reported */
+  gint64 answer_since_us;
+  guint quiet_source;
 } tab_t;
 
 typedef struct pending {
   int id;
   GObject *obj; /* WebKitFileChooserRequest / WebKitPermissionRequest */
 } pending_t;
+
+typedef struct dialog {
+  int id;
+  tab_t *tab;
+  WebKitScriptDialog *dlg;
+} dialog_t;
 
 typedef struct download {
   int id;
@@ -92,6 +107,8 @@ static tab_t *g_tabs[MAX_TABS];
 static tab_t *g_active;
 static int g_next_tab_id = 1;
 
+static dialog_t g_dialogs[MAX_PENDING];
+static double g_zoom = 1.0;
 static pending_t g_pending[MAX_PENDING];
 static int g_next_req_id = 1;
 
@@ -125,6 +142,31 @@ static int write_all(int fd, const void *buf, size_t n) {
     n -= (size_t)r;
   }
   return 0;
+}
+
+/* One message with file descriptors attached to its first byte. */
+static int send_event_fds(uint8_t op, const void *payload, uint32_t len, const int *fds, int n_fds) {
+  zurf_msg_header h = {.len = len, .op = op};
+  union {
+    char buf[CMSG_SPACE(sizeof(int) * 4)];
+    struct cmsghdr align;
+  } ctl;
+  memset(&ctl, 0, sizeof(ctl));
+  struct iovec iov = {&h, sizeof(h)};
+  struct msghdr m = {.msg_iov = &iov, .msg_iovlen = 1, .msg_control = ctl.buf,
+                     .msg_controllen = CMSG_SPACE(sizeof(int) * (size_t)n_fds)};
+  struct cmsghdr *c = CMSG_FIRSTHDR(&m);
+  c->cmsg_level = SOL_SOCKET;
+  c->cmsg_type = SCM_RIGHTS;
+  c->cmsg_len = CMSG_LEN(sizeof(int) * (size_t)n_fds);
+  memcpy(CMSG_DATA(c), fds, sizeof(int) * (size_t)n_fds);
+  ssize_t r;
+  do
+    r = sendmsg(g_ctl, &m, 0);
+  while (r < 0 && errno == EINTR);
+  if (r <= 0 || (r < (ssize_t)sizeof(h) && write_all(g_ctl, (char *)&h + r, sizeof(h) - (size_t)r) != 0))
+    return -1;
+  return write_all(g_ctl, payload, len);
 }
 
 static void send_event(uint8_t op, const void *payload, uint32_t len) {
@@ -319,6 +361,84 @@ static rect_t damage_bbox(const WPERectangle *damage, guint n, int w, int h) {
   return r;
 }
 
+/* ---- dma-buf frames ---- */
+
+static char *g_dmabuf_device; /* render node shared with the host, or NULL */
+static char **g_dmabuf_modifiers;
+static int g_next_buffer_id = 1;
+
+/* a buffer the host may still be showing */
+typedef struct held {
+  int id;
+  WPEView *view;
+  WPEBuffer *buffer;
+} held_t;
+static GArray *g_held;
+
+static void buffer_gone(gpointer id) {
+  int32_t v = (int32_t)(intptr_t)id;
+  send_event(ZURF_EV_DMABUF_GONE, &v, 4);
+}
+
+/* Hands the buffer itself to the host. It goes back to WebKit when the host
+ * says it shows another one (ZURF_OP_DMABUF_RELEASE). */
+static gboolean publish_dmabuf(WPEView *view, WPEBuffer *buffer) {
+  WPEBufferDMABuf *b = WPE_BUFFER_DMA_BUF(buffer);
+  int32_t id = (int32_t)(intptr_t)g_object_get_data(G_OBJECT(buffer), "prajna-id");
+  if (!id) {
+    const guint32 n = wpe_buffer_dma_buf_get_n_planes(b);
+    if (n < 1 || n > 4)
+      return FALSE;
+    struct {
+      int32_t head[5];
+      uint64_t modifier;
+      uint32_t planes[8];
+    } __attribute__((packed)) msg;
+    int fds[4];
+    id = g_next_buffer_id++;
+    msg.head[0] = id;
+    msg.head[1] = wpe_buffer_get_width(buffer);
+    msg.head[2] = wpe_buffer_get_height(buffer);
+    msg.head[3] = (int32_t)wpe_buffer_dma_buf_get_format(b);
+    msg.head[4] = (int32_t)n;
+    msg.modifier = wpe_buffer_dma_buf_get_modifier(b);
+    for (guint32 i = 0; i < n; i++) {
+      fds[i] = wpe_buffer_dma_buf_get_fd(b, i);
+      msg.planes[2 * i] = wpe_buffer_dma_buf_get_offset(b, i);
+      msg.planes[2 * i + 1] = wpe_buffer_dma_buf_get_stride(b, i);
+    }
+    if (send_event_fds(ZURF_EV_DMABUF, &msg, (uint32_t)(28 + 8 * n), fds, (int)n) != 0)
+      return FALSE;
+    g_object_set_data_full(G_OBJECT(buffer), "prajna-id", (gpointer)(intptr_t)id, buffer_gone);
+  }
+  held_t h = {id, g_object_ref(view), g_object_ref(buffer)};
+  if (!g_held)
+    g_held = g_array_new(FALSE, FALSE, sizeof(held_t));
+  g_array_append_val(g_held, h);
+  send_event(ZURF_EV_DMABUF_FRAME, &id, 4);
+  return TRUE;
+}
+
+static gboolean dmabuf_held(WPEBuffer *buffer) {
+  for (guint i = 0; g_held && i < g_held->len; i++)
+    if (g_array_index(g_held, held_t, i).buffer == buffer)
+      return TRUE;
+  return FALSE;
+}
+
+static void op_dmabuf_release(int id) {
+  for (guint i = 0; g_held && i < g_held->len; i++) {
+    held_t h = g_array_index(g_held, held_t, i);
+    if (h.id != id)
+      continue;
+    g_array_remove_index(g_held, i);
+    wpe_view_buffer_released(h.view, h.buffer);
+    g_object_unref(h.buffer);
+    g_object_unref(h.view);
+    return;
+  }
+}
+
 static void publish_buffer(WPEBuffer *buffer, const WPERectangle *damage, guint n_damage) {
   int w = wpe_buffer_get_width(buffer);
   int h = wpe_buffer_get_height(buffer);
@@ -437,7 +557,8 @@ static gboolean z_view_tick(gpointer data) {
   zv->pending = NULL;
   if (b) {
     wpe_view_buffer_rendered(WPE_VIEW(zv), b);
-    wpe_view_buffer_released(WPE_VIEW(zv), b);
+    if (!dmabuf_held(b))
+      wpe_view_buffer_released(WPE_VIEW(zv), b);
     g_object_unref(b);
   }
   return G_SOURCE_REMOVE;
@@ -449,12 +570,13 @@ static gboolean z_view_render_buffer(WPEView *view, WPEBuffer *buffer,
   (void)error;
   ZView *zv = Z_VIEW(view);
   tab_t *tab = tab_of_wview(view);
-  if (tab && tab == g_active)
+  if (tab && tab == g_active && !(WPE_IS_BUFFER_DMA_BUF(buffer) && publish_dmabuf(view, buffer)))
     publish_buffer(buffer, damage, n_damage);
 
   if (zv->pending) { /* shouldn't happen, but never leak a buffer */
     wpe_view_buffer_rendered(view, zv->pending);
-    wpe_view_buffer_released(view, zv->pending);
+    if (!dmabuf_held(zv->pending))
+      wpe_view_buffer_released(view, zv->pending);
     g_object_unref(zv->pending);
   }
   zv->pending = g_object_ref(buffer);
@@ -577,6 +699,73 @@ static void z_clipboard_class_init(ZClipboardClass *k) {
   WPE_CLIPBOARD_CLASS(k)->changed = z_clipboard_changed;
 }
 
+/* --- input method: the host's, relayed over the control plane --- */
+#define Z_TYPE_IME (z_ime_get_type())
+G_DECLARE_FINAL_TYPE(ZIme, z_ime, Z, IME, WPEInputMethodContext)
+struct _ZIme {
+  WPEInputMethodContext parent;
+  char *preedit;
+  guint cursor;
+};
+G_DEFINE_FINAL_TYPE(ZIme, z_ime, WPE_TYPE_INPUT_METHOD_CONTEXT)
+static ZIme *g_ime; /* of the focused text field, else NULL */
+
+static void z_ime_get_preedit(WPEInputMethodContext *c, char **text, GList **underlines, guint *cursor) {
+  ZIme *z = Z_IME(c);
+  const char *t = z->preedit ? z->preedit : "";
+  if (text)
+    *text = g_strdup(t);
+  if (underlines)
+    *underlines = t[0] ? g_list_append(NULL, wpe_input_method_underline_new(0, (guint)g_utf8_strlen(t, -1))) : NULL;
+  if (cursor)
+    *cursor = z->cursor;
+}
+static void z_ime_set_preedit(ZIme *z, const char *text, guint cursor) {
+  const gboolean was = z->preedit != NULL, is = text && text[0];
+  if (!was && !is)
+    return;
+  g_free(z->preedit);
+  z->preedit = is ? g_strdup(text) : NULL;
+  z->cursor = is ? cursor : 0;
+  if (!was)
+    g_signal_emit_by_name(z, "preedit-started");
+  g_signal_emit_by_name(z, "preedit-changed");
+  if (!is)
+    g_signal_emit_by_name(z, "preedit-finished");
+}
+static void z_ime_focus_in(WPEInputMethodContext *c) { g_ime = Z_IME(c); }
+static void z_ime_focus_out(WPEInputMethodContext *c) {
+  if (g_ime == Z_IME(c))
+    g_ime = NULL;
+}
+static void z_ime_reset(WPEInputMethodContext *c) {
+  ZIme *z = Z_IME(c);
+  g_clear_pointer(&z->preedit, g_free);
+  z->cursor = 0;
+}
+static void z_ime_cursor_area(WPEInputMethodContext *c, int x, int y, int w, int h) {
+  (void)c;
+  int32_t v[4] = {x, y, w, h};
+  send_event(ZURF_EV_IME_CURSOR, v, sizeof(v));
+}
+static void z_ime_finalize(GObject *o) {
+  ZIme *z = Z_IME(o);
+  if (g_ime == z)
+    g_ime = NULL;
+  g_free(z->preedit);
+  G_OBJECT_CLASS(z_ime_parent_class)->finalize(o);
+}
+static void z_ime_init(ZIme *z) { (void)z; }
+static void z_ime_class_init(ZImeClass *k) {
+  G_OBJECT_CLASS(k)->finalize = z_ime_finalize;
+  WPEInputMethodContextClass *ik = WPE_INPUT_METHOD_CONTEXT_CLASS(k);
+  ik->get_preedit_string = z_ime_get_preedit;
+  ik->focus_in = z_ime_focus_in;
+  ik->focus_out = z_ime_focus_out;
+  ik->reset = z_ime_reset;
+  ik->set_cursor_area = z_ime_cursor_area;
+}
+
 /* --- display --- */
 #define Z_TYPE_DISPLAY (z_display_get_type())
 G_DECLARE_FINAL_TYPE(ZDisplay, z_display, Z, DISPLAY, WPEDisplay)
@@ -585,6 +774,8 @@ struct _ZDisplay {
   WPEKeymap *keymap;
   WPEClipboard *clipboard;
   WPEScreen *screen;
+  WPEDRMDevice *drm_device;   /* only with dma-buf frames */
+  WPEBufferFormats *formats;
 };
 G_DEFINE_FINAL_TYPE(ZDisplay, z_display, WPE_TYPE_DISPLAY)
 
@@ -628,8 +819,19 @@ static gpointer z_display_get_egl_display(WPEDisplay *d, GError **error) {
 static WPEKeymap *z_display_get_keymap(WPEDisplay *d) { return Z_DISPLAY(d)->keymap; }
 static WPEClipboard *z_display_get_clipboard(WPEDisplay *d) { return Z_DISPLAY(d)->clipboard; }
 static WPEBufferFormats *z_display_get_formats(WPEDisplay *d) {
-  (void)d;
-  return NULL;
+  if (!g_dmabuf_device)
+    return NULL;
+  ZDisplay *zd = Z_DISPLAY(d);
+  if (!zd->formats) {
+    WPEDRMDevice *dev = wpe_display_get_drm_device(d);
+    WPEBufferFormatsBuilder *b = wpe_buffer_formats_builder_new(dev);
+    wpe_buffer_formats_builder_append_group(b, dev, WPE_BUFFER_FORMAT_USAGE_RENDERING);
+    for (int i = 0; g_dmabuf_modifiers[i]; i++)
+      wpe_buffer_formats_builder_append_format(b, 0x34325241 /* DRM_FORMAT_ARGB8888 */,
+                                               g_ascii_strtoull(g_dmabuf_modifiers[i], NULL, 16));
+    zd->formats = wpe_buffer_formats_builder_end(b);
+  }
+  return zd->formats;
 }
 static guint z_display_get_n_screens(WPEDisplay *d) {
   (void)d;
@@ -639,8 +841,15 @@ static WPEScreen *z_display_get_screen(WPEDisplay *d, guint i) {
   return i == 0 ? Z_DISPLAY(d)->screen : NULL;
 }
 static WPEDRMDevice *z_display_get_drm_device(WPEDisplay *d) {
+  ZDisplay *zd = Z_DISPLAY(d);
+  if (g_dmabuf_device && !zd->drm_device)
+    zd->drm_device = wpe_drm_device_new(NULL, g_dmabuf_device);
+  return zd->drm_device;
+}
+
+static WPEInputMethodContext *z_display_create_ime(WPEDisplay *d, WPEView *view) {
   (void)d;
-  return NULL;
+  return g_object_new(Z_TYPE_IME, "view", view, NULL);
 }
 
 static void z_display_init(ZDisplay *d) { (void)d; }
@@ -656,6 +865,7 @@ static void z_display_class_init(ZDisplayClass *k) {
   dk->get_n_screens = z_display_get_n_screens;
   dk->get_screen = z_display_get_screen;
   dk->get_drm_device = z_display_get_drm_device;
+  dk->create_input_method_context = z_display_create_ime;
 }
 
 /* ------------------------------------------------------------------------ */
@@ -681,6 +891,33 @@ static GObject *pending_take(int id) {
     }
   }
   return NULL;
+}
+
+/* Answers and forgets a script dialog. */
+static void dialog_finish(dialog_t *d, int accept, const char *text) {
+  switch (webkit_script_dialog_get_dialog_type(d->dlg)) {
+  case WEBKIT_SCRIPT_DIALOG_CONFIRM:
+    webkit_script_dialog_confirm_set_confirmed(d->dlg, accept);
+    break;
+  case WEBKIT_SCRIPT_DIALOG_PROMPT:
+    if (accept)
+      webkit_script_dialog_prompt_set_text(d->dlg, text ? text : "");
+    break;
+  default:
+    break;
+  }
+  webkit_script_dialog_close(d->dlg);
+  webkit_script_dialog_unref(d->dlg);
+  memset(d, 0, sizeof(*d));
+}
+
+static void dialogs_drop_tab(tab_t *tab) {
+  for (int i = 0; i < MAX_PENDING; i++)
+    if (g_dialogs[i].dlg && g_dialogs[i].tab == tab) {
+      int32_t id = g_dialogs[i].id;
+      dialog_finish(&g_dialogs[i], 0, NULL);
+      send_event(ZURF_EV_REQUESTS_GONE, &id, 4);
+    }
 }
 
 /* ------------------------------------------------------------------------ */
@@ -731,6 +968,9 @@ static void tab_set_visible(tab_t *tab, int visible) {
 static void tab_activate(tab_t *tab) {
   if (g_active == tab)
     return;
+  if (g_active && g_find_text) /* a search belongs to the page it was made in */
+    webkit_find_controller_search_finish(webkit_web_view_get_find_controller(g_active->view));
+  g_clear_pointer(&g_find_text, g_free);
   tab_set_visible(g_active, 0);
   g_active = tab;
   g_force_full = 1;
@@ -755,6 +995,114 @@ static tab_t *tab_register(WebKitWebView *view, int opener_id, int flags);
 static void tab_free(gpointer p);
 static void tab_apply_transparency(tab_t *tab);
 static int g_transparent; /* see tab_apply_transparency */
+
+/* ---- page activity ---- */
+
+#define QUIET_S 4            /* no new text for this long: the answer is over */
+#define NO_ANSWER_US (120 * G_USEC_PER_SEC)  /* nothing ever came */
+#define MAX_ANSWER_US (1800 * G_USEC_PER_SEC)
+#define WORLD "prajna"
+
+static void tab_report_state(tab_t *tab) {
+  int s = (tab->answering ? ZURF_STATE_ANSWERING : 0) | (tab->draft ? ZURF_STATE_DRAFT : 0);
+  if (webkit_web_view_is_playing_audio(tab->view))
+    s |= ZURF_STATE_AUDIO;
+  if (webkit_web_view_get_microphone_capture_state(tab->view) == WEBKIT_MEDIA_CAPTURE_STATE_ACTIVE ||
+      webkit_web_view_get_camera_capture_state(tab->view) == WEBKIT_MEDIA_CAPTURE_STATE_ACTIVE ||
+      webkit_web_view_get_display_capture_state(tab->view) == WEBKIT_MEDIA_CAPTURE_STATE_ACTIVE)
+    s |= ZURF_STATE_CAPTURE;
+  if (s == tab->state)
+    return;
+  tab->state = s;
+  int32_t v[2] = {tab->id, s};
+  send_event(ZURF_EV_TAB_STATE, v, sizeof(v));
+}
+
+static void answer_end(tab_t *tab, int ready) {
+  if (tab->quiet_source)
+    g_source_remove(tab->quiet_source);
+  tab->quiet_source = 0;
+  if (!tab->answering)
+    return;
+  tab->answering = 0;
+  tab_report_state(tab);
+  webkit_web_view_evaluate_javascript(tab->view, "window.__prajnaActivity && window.__prajnaActivity.done()", -1,
+                                      WORLD, NULL, NULL, NULL, NULL);
+  if (ready) {
+    int32_t id = tab->id;
+    send_event(ZURF_EV_ANSWER_READY, &id, 4);
+  }
+}
+
+static gboolean answer_quiet(gpointer data);
+
+static void on_generating_js(GObject *o, GAsyncResult *res, gpointer data) {
+  JSCValue *v = webkit_web_view_evaluate_javascript_finish(WEBKIT_WEB_VIEW(o), res, NULL);
+  tab_t *tab = tab_find((int)(intptr_t)data);
+  if (tab && tab->answering && !tab->quiet_source) {
+    const gint64 age = g_get_monotonic_time() - tab->answer_since_us;
+    const int generating = v && jsc_value_is_boolean(v) && jsc_value_to_boolean(v);
+    if (age > MAX_ANSWER_US)
+      answer_end(tab, 0);
+    else if (generating || (!tab->got_text && age < NO_ANSWER_US))
+      tab->quiet_source = g_timeout_add_seconds(QUIET_S, answer_quiet, tab);
+    else
+      answer_end(tab, tab->got_text);
+  }
+  if (v)
+    g_object_unref(v);
+}
+
+static gboolean answer_quiet(gpointer data) {
+  tab_t *tab = data;
+  tab->quiet_source = 0;
+  webkit_web_view_evaluate_javascript(tab->view, "!!window.__prajnaActivity && window.__prajnaActivity.generating()", -1,
+                                      WORLD, NULL, NULL, on_generating_js, (gpointer)(intptr_t)tab->id);
+  return G_SOURCE_REMOVE;
+}
+
+static void on_activity_message(WebKitUserContentManager *m, JSCValue *value, gpointer d) {
+  (void)m;
+  tab_t *tab = d;
+  char *s = jsc_value_to_string(value);
+  if (!s)
+    return;
+  if (strcmp(s, "draft") == 0) {
+    tab->draft = 1;
+  } else if (strcmp(s, "nodraft") == 0) {
+    tab->draft = 0;
+  } else if (strcmp(s, "sent") == 0) {
+    tab->answering = 1;
+    tab->got_text = 0;
+    tab->answer_since_us = g_get_monotonic_time();
+  } else if (strcmp(s, "activity") == 0) {
+    tab->got_text = 1;
+  }
+  if (tab->answering && (s[0] == 's' || s[0] == 'a')) {
+    if (tab->quiet_source)
+      g_source_remove(tab->quiet_source);
+    tab->quiet_source = g_timeout_add_seconds(QUIET_S, answer_quiet, tab);
+  }
+  g_free(s);
+  tab_report_state(tab);
+}
+
+static void on_notify_media(GObject *o, GParamSpec *p, gpointer d) {
+  (void)o;
+  (void)p;
+  tab_report_state(d);
+}
+
+/* a new document: what the old one was doing is over */
+static void on_load_changed(WebKitWebView *v, WebKitLoadEvent ev, gpointer d) {
+  (void)v;
+  tab_t *tab = d;
+  if (ev != WEBKIT_LOAD_COMMITTED)
+    return;
+  tab->draft = 0;
+  answer_end(tab, 0);
+  tab_report_state(tab);
+}
 
 static void on_notify_title(GObject *o, GParamSpec *p, gpointer d) {
   (void)p;
@@ -970,16 +1318,37 @@ static gboolean on_decide_policy(WebKitWebView *v, WebKitPolicyDecision *dec,
 }
 
 static gboolean on_script_dialog(WebKitWebView *v, WebKitScriptDialog *dlg, gpointer d) {
-  (void)v;
-  (void)d;
-  switch (webkit_script_dialog_get_dialog_type(dlg)) {
-  case WEBKIT_SCRIPT_DIALOG_CONFIRM:
-  case WEBKIT_SCRIPT_DIALOG_BEFORE_UNLOAD_CONFIRM:
+  tab_t *tab = d;
+  const WebKitScriptDialogType type = webkit_script_dialog_get_dialog_type(dlg);
+  switch (type) {
+  case WEBKIT_SCRIPT_DIALOG_BEFORE_UNLOAD_CONFIRM: /* the user asked to leave */
     webkit_script_dialog_confirm_set_confirmed(dlg, TRUE);
     break;
-  case WEBKIT_SCRIPT_DIALOG_PROMPT:
-    webkit_script_dialog_prompt_set_text(dlg, webkit_script_dialog_prompt_get_default_text(dlg));
+  case WEBKIT_SCRIPT_DIALOG_CONFIRM:
+  case WEBKIT_SCRIPT_DIALOG_PROMPT: {
+    /* The user's to answer: held until ZURF_OP_SCRIPT_DIALOG_REPLY. With no
+     * room to ask, the answer is "cancel" (WebKit's default), never "OK". */
+    for (int i = 0; i < MAX_PENDING; i++) {
+      if (g_dialogs[i].dlg)
+        continue;
+      g_dialogs[i] = (dialog_t){g_next_req_id++, tab, webkit_script_dialog_ref(dlg)};
+      const int prompt = type == WEBKIT_SCRIPT_DIALOG_PROMPT;
+      int32_t ints[2] = {g_dialogs[i].id, prompt ? ZURF_DIALOG_PROMPT : ZURF_DIALOG_CONFIRM};
+      const char *parts[3] = {webkit_script_dialog_get_message(dlg),
+                              prompt ? webkit_script_dialog_prompt_get_default_text(dlg) : NULL,
+                              webkit_web_view_get_uri(v)};
+      GByteArray *b = g_byte_array_new();
+      for (int k = 0; k < 3; k++) {
+        if (parts[k])
+          g_byte_array_append(b, (const guint8 *)parts[k], strlen(parts[k]));
+        g_byte_array_append(b, (const guint8 *)"", 1);
+      }
+      send_ints_bytes(ZURF_EV_SCRIPT_DIALOG, ints, 2, b->data, b->len);
+      g_byte_array_unref(b);
+      break;
+    }
     break;
+  }
   default: { /* alert(): surface it as a notification rather than drop it */
     const char *msg = webkit_script_dialog_get_message(dlg);
     GByteArray *b = g_byte_array_new();
@@ -999,9 +1368,13 @@ static gboolean on_script_dialog(WebKitWebView *v, WebKitScriptDialog *dlg, gpoi
 
 static void on_web_process_terminated(WebKitWebView *v, WebKitWebProcessTerminationReason r,
                                       gpointer d) {
-  (void)d;
   g_warning("web process terminated (reason %d), reloading", (int)r);
   send_event(ZURF_EV_CRASHED, NULL, 0);
+  tab_t *tab = d;
+  dialogs_drop_tab(tab);
+  tab->draft = 0;
+  answer_end(tab, 0);
+  tab_report_state(tab);
   webkit_web_view_reload(v);
 }
 
@@ -1058,9 +1431,18 @@ static tab_t *tab_register(WebKitWebView *view, int opener_id, int flags) {
   g_signal_connect(fc, "found-text", G_CALLBACK(on_found_text), tab);
   g_signal_connect(fc, "failed-to-find-text", G_CALLBACK(on_failed_to_find), tab);
 
+  g_signal_connect(view, "load-changed", G_CALLBACK(on_load_changed), tab);
+  g_signal_connect(view, "notify::is-playing-audio", G_CALLBACK(on_notify_media), tab);
+  g_signal_connect(view, "notify::microphone-capture-state", G_CALLBACK(on_notify_media), tab);
+  g_signal_connect(view, "notify::camera-capture-state", G_CALLBACK(on_notify_media), tab);
+  g_signal_connect(view, "notify::display-capture-state", G_CALLBACK(on_notify_media), tab);
+  WebKitUserContentManager *ucm = webkit_web_view_get_user_content_manager(view);
+  webkit_user_content_manager_register_script_message_handler(ucm, "prajna", WORLD);
+  g_signal_connect(ucm, "script-message-received::prajna", G_CALLBACK(on_activity_message), tab);
+  webkit_web_view_set_zoom_level(view, g_zoom);
+
   g_tabs[slot] = tab;
-  if (g_transparent)
-    tab_apply_transparency(tab);
+  tab_apply_transparency(tab);
   view_apply_geometry(tab);
   wpe_view_map(tab->wview);
   wpe_view_set_visible(tab->wview, FALSE);
@@ -1118,7 +1500,12 @@ static void tab_close(int id) {
         next = g_tabs[j];
       tab_activate(next);
     }
+    dialogs_drop_tab(tab);
+    if (tab->quiet_source)
+      g_source_remove(tab->quiet_source);
+    tab->quiet_source = 0;
     WebKitWebView *view = tab->view;
+    g_signal_handlers_disconnect_by_data(webkit_web_view_get_user_content_manager(view), tab);
     g_object_set_data(G_OBJECT(tab->wview), "prajna-tab", NULL);
     g_signal_handlers_disconnect_by_data(view, tab);
     g_signal_handlers_disconnect_by_data(webkit_web_view_get_find_controller(view), tab);
@@ -1499,6 +1886,93 @@ static void op_clipboard_set(const uint8_t *p, uint32_t len) {
 /* ------------------------------------------------------------------------ */
 /* JS helpers                                                               */
 
+/* ---- dropped files ---- */
+
+static void drop_result(int32_t r) { send_event(ZURF_EV_DROP_RESULT, &r, 4); }
+
+static void on_drop_js(GObject *obj, GAsyncResult *res, gpointer data) {
+  (void)data;
+  GError *err = NULL;
+  JSCValue *v = webkit_web_view_call_async_javascript_function_finish(WEBKIT_WEB_VIEW(obj), res, &err);
+  if (err) {
+    g_warning("dropping files: %s", err->message);
+    g_error_free(err);
+  }
+  drop_result(v && jsc_value_is_boolean(v) && jsc_value_to_boolean(v) ? ZURF_DROP_OK : ZURF_DROP_REFUSED);
+  if (v)
+    g_object_unref(v);
+}
+
+static void op_drop_files(int x, int y, const char *list) {
+  if (!g_active)
+    return;
+  char **paths = g_strsplit(list, "\n", -1);
+  GString *files = g_string_new(NULL);
+  gsize total = 0;
+  int problem = 0;
+  for (int i = 0; paths[i] && !problem; i++) {
+    if (!paths[i][0])
+      continue;
+    struct stat st;
+    char *data = NULL;
+    gsize len = 0;
+    if (stat(paths[i], &st) != 0 || !S_ISREG(st.st_mode))
+      problem = ZURF_DROP_UNREADABLE;
+    else if ((total += (gsize)st.st_size) > ZURF_DROP_MAX_BYTES)
+      problem = ZURF_DROP_TOO_BIG;
+    else if (!g_file_get_contents(paths[i], &data, &len, NULL))
+      problem = ZURF_DROP_UNREADABLE;
+    if (problem)
+      break;
+    char *name = g_path_get_basename(paths[i]);
+    char *name64 = g_base64_encode((const guchar *)name, strlen(name));
+    char *type = g_content_type_guess(paths[i], (const guchar *)data, MIN(len, 4096), NULL);
+    char *mime = g_content_type_get_mime_type(type);
+    char *data64 = g_base64_encode((const guchar *)data, len);
+    g_string_append_printf(files, "%s %s ", name64, mime ? mime : "application/octet-stream");
+    g_string_append(files, data64);
+    g_string_append_c(files, '\n');
+    g_free(data64);
+    g_free(mime);
+    g_free(type);
+    g_free(name64);
+    g_free(name);
+    g_free(data);
+  }
+  g_strfreev(paths);
+  if (problem || !files->len) {
+    drop_result(problem ? problem : ZURF_DROP_UNREADABLE);
+  } else {
+    GVariantBuilder b;
+    g_variant_builder_init(&b, G_VARIANT_TYPE("a{sv}"));
+    /* CSS pixels: the page zoom sits between them and ours */
+    g_variant_builder_add(&b, "{sv}", "x", g_variant_new_double(x / g_zoom));
+    g_variant_builder_add(&b, "{sv}", "y", g_variant_new_double(y / g_zoom));
+    g_variant_builder_add(&b, "{sv}", "files", g_variant_new_string(files->str));
+    webkit_web_view_call_async_javascript_function(g_active->view, DROP_FILES_JS, -1, g_variant_builder_end(&b),
+                                                   WORLD, NULL, NULL, on_drop_js, NULL);
+  }
+  g_string_free(files, TRUE);
+}
+
+/* Only the page can read its blob: URLs: it saves them itself. */
+static void op_save_media(const char *url) {
+  if (!g_active)
+    return;
+  if (!g_str_has_prefix(url, "blob:") && !g_str_has_prefix(url, "data:")) {
+    WebKitDownload *dl = webkit_web_view_download_uri(g_active->view, url);
+    if (dl)
+      g_object_unref(dl);
+    return;
+  }
+  GVariantBuilder b;
+  g_variant_builder_init(&b, G_VARIANT_TYPE("a{sv}"));
+  g_variant_builder_add(&b, "{sv}", "url", g_variant_new_string(url));
+  webkit_web_view_call_async_javascript_function(g_active->view,
+      "const a = document.createElement('a'); a.href = url; a.download = 'image'; a.click();", -1,
+      g_variant_builder_end(&b), WORLD, NULL, NULL, NULL, NULL);
+}
+
 static void on_selection_js(GObject *obj, GAsyncResult *res, gpointer data) {
   (void)data;
   JSCValue *v = webkit_web_view_evaluate_javascript_finish(WEBKIT_WEB_VIEW(obj), res, NULL);
@@ -1576,12 +2050,18 @@ static int truthy(const char *v) { return v && (v[0] == '1' || v[0] == 't' || v[
 
 /* Transparent page background: the WebKit base colour is cleared and the
  * page's own background containers are made see-through by a user script
- * (clear_background.js), so the blurred Plasma popup shows behind the chat. */
+ * (clear_background.js), so the blurred Plasma popup shows behind the chat.
+ * Installs all of the tab's user scripts, activity.js included. */
 static void tab_apply_transparency(tab_t *tab) {
   WebKitWebView *view = tab->view;
   WebKitUserContentManager *ucm = webkit_web_view_get_user_content_manager(view);
   webkit_user_content_manager_remove_all_scripts(ucm);
   webkit_user_content_manager_remove_all_style_sheets(ucm);
+  WebKitUserScript *act = webkit_user_script_new_for_world(
+      ACTIVITY_JS, WEBKIT_USER_CONTENT_INJECT_TOP_FRAME, WEBKIT_USER_SCRIPT_INJECT_AT_DOCUMENT_START,
+      WORLD, NULL, NULL);
+  webkit_user_content_manager_add_script(ucm, act);
+  webkit_user_script_unref(act);
   WebKitColor bg = {1, 1, 1, g_transparent ? 0 : 1};
   webkit_web_view_set_background_color(view, &bg);
   if (g_transparent) {
@@ -1696,6 +2176,8 @@ static void handle(uint8_t op, const uint8_t *pl, uint32_t len) {
   case ZURF_OP_TEXT:
   case ZURF_OP_INSERT_TEXT:
   case ZURF_OP_EDIT:
+  case ZURF_OP_IME_PREEDIT:
+  case ZURF_OP_IME_COMMIT:
     input_boost(g_active ? g_active->wview : NULL);
     break;
   default:
@@ -1909,6 +2391,59 @@ static void handle(uint8_t op, const uint8_t *pl, uint32_t len) {
     if (len >= 4)
       dl_cancel(geti(pl, 0));
     break;
+  case ZURF_OP_SCRIPT_DIALOG_REPLY:
+    if (len >= 8)
+      for (int i = 0; i < MAX_PENDING; i++)
+        if (g_dialogs[i].dlg && g_dialogs[i].id == geti(pl, 0)) {
+          char *t = dup_str(pl + 8, len - 8);
+          dialog_finish(&g_dialogs[i], geti(pl, 1), t);
+          g_free(t);
+          break;
+        }
+    break;
+  case ZURF_OP_SET_ZOOM:
+    if (len >= 4 && geti(pl, 0) >= 25 && geti(pl, 0) <= 500) {
+      g_zoom = geti(pl, 0) / 100.0;
+      for (int i = 0; i < MAX_TABS; i++)
+        if (g_tabs[i])
+          webkit_web_view_set_zoom_level(g_tabs[i]->view, g_zoom);
+    }
+    break;
+  case ZURF_OP_IME_PREEDIT:
+    if (len >= 4 && g_ime) {
+      char *t = dup_str(pl + 4, len - 4);
+      z_ime_set_preedit(g_ime, t, (guint)MAX(0, geti(pl, 0)));
+      g_free(t);
+    }
+    break;
+  case ZURF_OP_IME_COMMIT: {
+    char *t = dup_str(pl, len);
+    if (g_ime) {
+      z_ime_set_preedit(g_ime, NULL, 0);
+      g_signal_emit_by_name(g_ime, "committed", t);
+    } else if (view) {
+      webkit_web_view_execute_editing_command_with_argument(view, "InsertText", t);
+    }
+    g_free(t);
+    break;
+  }
+  case ZURF_OP_SAVE_MEDIA: {
+    char *t = dup_str(pl, len);
+    op_save_media(t);
+    g_free(t);
+    break;
+  }
+  case ZURF_OP_DROP_FILES:
+    if (len >= 8) {
+      char *t = dup_str(pl + 8, len - 8);
+      op_drop_files(geti(pl, 0), geti(pl, 1), t);
+      g_free(t);
+    }
+    break;
+  case ZURF_OP_DMABUF_RELEASE:
+    if (len >= 4)
+      op_dmabuf_release(geti(pl, 0));
+    break;
   case ZURF_OP_SHUTDOWN:
     g_main_loop_quit(g_loop);
     break;
@@ -2016,7 +2551,7 @@ static gboolean integrated_gpu(char **node, char **pci) {
  *    process CPU with GPU painting. Setting WEBKIT_SKIA_ENABLE_CPU_RENDERING=1
  *    in the environment still forces CPU painting.
  * The environment is inherited by the WebKit child processes. */
-static void configure_gpu(int use_gpu) {
+static void configure_gpu(int use_gpu, const char *host_node, const char *modifiers) {
   g_unsetenv("DRI_PRIME");
   if (g_file_test("/usr/share/glvnd/egl_vendor.d/50_mesa.json", G_FILE_TEST_EXISTS))
     g_setenv("__EGL_VENDOR_LIBRARY_FILENAMES", "/usr/share/glvnd/egl_vendor.d/50_mesa.json", TRUE);
@@ -2030,7 +2565,7 @@ static void configure_gpu(int use_gpu) {
   char *node, *pci;
   if (!integrated_gpu(&node, &pci)) {
     fprintf(stderr, "prajna-engine: no integrated GPU found, using software rendering\n");
-    configure_gpu(0);
+    configure_gpu(0, NULL, NULL);
     return;
   }
   /* Both are needed: WebKit's device for buffers, DRI_PRIME so Mesa's EGL
@@ -2038,7 +2573,13 @@ static void configure_gpu(int use_gpu) {
   g_setenv("WEBKIT_WEB_RENDER_DEVICE_FILE", node, TRUE);
   if (pci)
     g_setenv("DRI_PRIME", pci, TRUE);
-  fprintf(stderr, "prajna-engine: GPU rendering on %s (%s)\n", node, pci ? pci : "?");
+  /* the host samples our buffers only if it draws on the same GPU */
+  if (host_node && modifiers && strcmp(host_node, node) == 0) {
+    g_dmabuf_device = g_strdup(node);
+    g_dmabuf_modifiers = g_strsplit(modifiers, ",", -1);
+  }
+  fprintf(stderr, "prajna-engine: GPU rendering on %s (%s)%s\n", node, pci ? pci : "?",
+          g_dmabuf_device ? ", zero-copy frames" : "");
   g_free(node);
   g_free(pci);
 }
@@ -2101,7 +2642,8 @@ int main(int argc, char **argv) {
   g_shm = map;
   g_shm_pixels = (uint8_t *)map + sizeof(zurf_shm_header);
 
-  configure_gpu(arg_flag(argc, argv, "--gpu") || truthy(g_getenv("PRAJNA_WEB_GPU")));
+  configure_gpu(arg_flag(argc, argv, "--gpu") || truthy(g_getenv("PRAJNA_WEB_GPU")),
+                arg_value(argc, argv, "--dmabuf-device"), arg_value(argc, argv, "--dmabuf-modifiers"));
   /* JavaScript interpreter only: chat sites' JIT tiers keep profiling and
    * compiler data in the malloc heap (measured on a logged-in ChatGPT:
    * ~150-200 MB less), at the cost of slower scripts. Inherited by the web
@@ -2188,6 +2730,10 @@ int main(int argc, char **argv) {
     set_feature("CrossOriginOpenerPolicy", FALSE);
   }
 
+  /* Known before the first tab exists: the preferences arrive only later, and
+   * a page that is slow to start would keep the opaque white it was born
+   * with until its first full repaint. */
+  g_transparent = arg_flag(argc, argv, "--transparent");
   if (!tab_new(url && url[0] ? url : "about:blank", 0)) {
     fprintf(stderr, "prajna-engine: first tab creation failed\n");
     return 1;

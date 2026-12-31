@@ -1,6 +1,7 @@
 /*
  *  SPDX-FileCopyrightText: 2024 Denys Madureira <denysmb@zoho.com>
  *  SPDX-FileCopyrightText: 2025 Bruno Gonçalves <bigbruno@gmail.com>
+ *  SPDX-FileCopyrightText: 2026 Francesco Magazzu
  *
  *  SPDX-License-Identifier: GPL-2.0-only OR GPL-3.0-only OR LicenseRef-KDE-Accepted-GPL
  */
@@ -15,24 +16,51 @@ import org.kde.kirigami as Kirigami
 import "../lib/prajna"
 import "sites.js" as Sites
 
-// Main plasmoid item that contains all the widget functionality
 PlasmoidItem {
     id: root
 
     // Chat services: the built-in ones (sites.js) plus the user's custom
-    // sites, which are always listed.
-    property var models: Sites.predefined.concat(Sites.parseCustom(plasmoid.configuration.customSites).map(site => ({
-        "id": site.text.toLowerCase().replace(/\s+/g, '-'),
-        "url": site.url,
-        "text": site.text,
-        "prop": "showCustom_" + site.text.toLowerCase().replace(/\s+/g, '_')
-    })))
+    // sites (no `prop`: always listed).
+    readonly property var models: Sites.predefined.concat(Sites.parseCustom(plasmoid.configuration.customSites))
 
     // The web area (WebView.qml), once the popup has been created.
     readonly property var webviewRoot: fullRepresentationItem ? fullRepresentationItem.webviewRoot : null
+    readonly property var webview: webviewRoot ? webviewRoot.webview : null
 
-    // Right-click menu of the widget icon: works even with the header hidden.
+    // An answer arrived while the popup was closed: dot on the panel icon.
+    property bool unread: false
+    // Text to put in the chat's text box as soon as there is one.
+    property string pendingAsk: ""
+
+    // Load the chat with Plasma, without opening the popup.
+    preloadFullRepresentation: plasmoid.configuration.loadOnStartup
+    hideOnWindowDeactivate: !plasmoid.configuration.pin && !(webviewRoot && webviewRoot.dialogOpen)
+    toolTipSubText: unread ? i18n("Your answer is ready") : ""
+
+    onExpandedChanged: if (root.expanded) unread = false
+
+    function askAboutSelection() {
+        const text = askShortcut.selectedText().trim();
+        root.expanded = true;
+        if (text)
+            pendingAsk = text;
+    }
+
+    AskShortcut {
+        id: askShortcut
+        actionId: "prajna-ask-" + plasmoid.id
+        text: i18n("Prajna: ask about the selected text")
+        sequence: plasmoid.configuration.askShortcut
+        onActivated: root.askAboutSelection()
+    }
+
+    // Right-click menu of the widget icon: works even with the bar hidden.
     Plasmoid.contextualActions: [
+        PlasmaCore.Action {
+            text: i18n("Ask About the Selected Text")
+            icon.name: "edit-select-text"
+            onTriggered: root.askAboutSelection()
+        },
         PlasmaCore.Action {
             text: i18n("Go to Start Page")
             icon.name: "go-home"
@@ -43,7 +71,7 @@ PlasmoidItem {
             }
         },
         PlasmaCore.Action {
-            text: i18n("Reload Page")
+            text: i18n("Reload")
             icon.name: "view-refresh"
             enabled: root.webviewRoot !== null
             onTriggered: root.webviewRoot.reloadPage()
@@ -57,42 +85,38 @@ PlasmoidItem {
         }
     ]
 
-    // Initialize the plasmoid and check if it should load on startup
-    Component.onCompleted: {
-        // If loadOnStartup is enabled in configuration
-        if (plasmoid.configuration.loadOnStartup) {
-            webviewLoader.active = true; // Activate the WebView loader
-            root.expanded = true; // Expand the plasmoid
-        }
-    }
-
-    // Widget appearance when collapsed (icon only)
     compactRepresentation: CompactRepresentation {
-        id: compactRep
-
         models: root.models
-        webview: root.webviewRoot ? root.webviewRoot.webview : null
+        webview: root.webview
+        unread: root.unread
+        popupOpen: root.expanded
+        onToggleRequested: open => root.expanded = open
     }
 
-    // Widget appearance when expanded (full view)
-    // Popup: glass background (blur + tint + grain) under the header/page
-    // layout. Kept outside the ColumnLayout: reorderComponents() re-parents
-    // every child of the layout.
+    // Popup: glass background (blur + tint + grain), the page, and the bar
+    // next to it — or over it, sliding in, when it auto-hides: the page never
+    // resizes for it.
     fullRepresentation: Item {
         id: popupRoot
 
-        readonly property alias webviewRoot: mainLayout.webviewRoot
+        readonly property alias webviewRoot: webviewLoader.item
+        readonly property var webview: webviewRoot ? webviewRoot.webview : null
         readonly property bool glassVisible: plasmoid.configuration.transparentBackground
 
-        // Default dimensions (used when no saved size exists)
-        readonly property int defaultWidth: Kirigami.Units.gridUnit * 28
-        readonly property int defaultHeight: Kirigami.Units.gridUnit * 39
+        // The bar sits on the side of the panel's opposite edge.
+        readonly property bool barAtBottom: plasmoid.location === PlasmaCore.Types.TopEdge
+        readonly property bool barFloats: plasmoid.configuration.autoHideHeader || plasmoid.configuration.hideHeader
+        // A sign-in window needs its tab (and ×) even if the bar is off.
+        readonly property bool barShown: !barFloats || barRevealed || topBar.inUse || (webview !== null && webview.popupOpen)
+        property bool barRevealed: false
 
         Layout.minimumWidth: Kirigami.Units.gridUnit * 20
         Layout.minimumHeight: Kirigami.Units.gridUnit * 28
-        // Use saved dimensions if available, otherwise use defaults
-        Layout.preferredWidth: plasmoid.configuration.dialogWidth > 0 ? plasmoid.configuration.dialogWidth : defaultWidth
-        Layout.preferredHeight: plasmoid.configuration.dialogHeight > 0 ? plasmoid.configuration.dialogHeight : defaultHeight
+        // Only the first size: Plasma remembers the one the user gives the
+        // popup. (Saving it here too fed the rounded size back as the
+        // preferred one: with fractional scaling the popup kept growing.)
+        Layout.preferredWidth: Kirigami.Units.gridUnit * 28
+        Layout.preferredHeight: Kirigami.Units.gridUnit * 39
 
         // Blur behind the popup on/off (Plasma's default is on). The option
         // belongs to the see-through page: with an opaque page Plasma's own
@@ -106,308 +130,182 @@ PlasmoidItem {
             visible: popupRoot.glassVisible
             strength: plasmoid.configuration.tintStrength / 100
             grain: plasmoid.configuration.glassGrain
-            headerHeight: headerRoot.visible ? headerRoot.height + Kirigami.Units.smallSpacing : 0
-            headerAtBottom: mainLayout.reverseLayout
+            headerHeight: popupRoot.barFloats ? 0 : barArea.height
+            headerAtBottom: popupRoot.barAtBottom
         }
 
-    ColumnLayout {
-        id: mainLayout
-
-        anchors.fill: parent
-
-        // Expose WebView root for other components
-        property alias webviewRoot: webviewLoader.item
-        // Update the property to use Types.Location and add the change monitor
-        property bool reverseLayout: plasmoid.location === PlasmaCore.Types.TopEdge
-
-        // Function to reorder components
-        function reorderComponents() {
-            let components = reverseLayout ? [webviewLoader, headerMouseArea, headerRoot] : [headerRoot, headerMouseArea, webviewLoader];
-            // Clear and re-add the components in the correct order
-            for (let i = children.length - 1; i >= 0; i--) {
-                children[i].parent = null;
-            }
-            components.forEach(component => {
-                component.parent = mainLayout;
-            });
-            // Update the anchors of headerMouseArea
-            if (headerRoot && headerMouseArea) {
-                if (reverseLayout) {
-                    headerMouseArea.Layout.alignment = Qt.AlignBottom;
-                } else {
-                    headerMouseArea.Layout.alignment = Qt.AlignTop;
-                }
-            }
-        }
-
-
-        Component.onCompleted: {
-            reorderComponents();
-        }
-
-        // Save window size when user resizes
-        // Use a timer to debounce saves (avoid saving on every pixel change)
-        Timer {
-            id: saveSizeTimer
-            interval: 500
-            repeat: false
-            onTriggered: {
-                // Only save if the size is valid and different from saved value
-                const currentWidth = Math.round(mainLayout.width);
-                const currentHeight = Math.round(mainLayout.height);
-                const savedWidth = plasmoid.configuration.dialogWidth;
-                const savedHeight = plasmoid.configuration.dialogHeight;
-                
-                // Save if dimensions are valid and different from what's saved
-                if (currentWidth > 0 && currentHeight > 0 &&
-                    (currentWidth !== savedWidth || currentHeight !== savedHeight)) {
-                    plasmoid.configuration.dialogWidth = currentWidth;
-                    plasmoid.configuration.dialogHeight = currentHeight;
-                }
-            }
-        }
-
-        onWidthChanged: saveSizeTimer.restart()
-        onHeightChanged: saveSizeTimer.restart()
-
-        spacing: 0
-
-        // Add monitor for plasmoid location change
-        Connections {
-            function onLocationChanged() {
-                mainLayout.reverseLayout = plasmoid.location === PlasmaCore.Types.TopEdge;
-                reorderComponents();
-            }
-
-            target: plasmoid
-        }
-
-        // Header component with auto-hide behavior
-        Header {
-            id: headerRoot
-
-            property bool headerVisible: false
-            property bool isInteracting: false
-            property bool shouldBeVisible: {
-                if (plasmoid.configuration.hideHeader)
-                    return false;
-
-                if (!plasmoid.configuration.autoHideHeader)
-                    return true;
-
-                return headerVisible || isInteracting || headerMouseArea.containsMouse;
-            }
-
-            models: root.models
-            Layout.fillWidth: true
-            z: 2 // Increase the z-index to ensure it is above the MouseArea
-            // Callback to close the WebView and collapse the widget
-            closeWebViewCallback: function () {
-                webviewLoader.active = false;
-                root.expanded = false;
-            }
-            // Handle navigation
-            onGoBackToHomePage: webviewRoot.goBackToHomePage()
-            onReloadPageRequested: webviewRoot.reloadPage()
-            onNavigateBackRequested: webviewRoot.goBack()
-            onNavigateForwardRequested: webviewRoot.goForward()
-            onPrintPageRequested: webviewRoot.printPage()
-            onNewTabRequested: webviewRoot.newTab()
-            onToggleSearchRequested: {
-                if (webviewRoot && webviewRoot.findBarVisible !== undefined) {
-                    webviewRoot.findBarVisible = !webviewRoot.findBarVisible;
-                }
-            }
-            Layout.preferredHeight: shouldBeVisible ? implicitHeight : 0
-            Layout.maximumHeight: Layout.preferredHeight
-            Layout.minimumHeight: 0
-            Layout.bottomMargin: shouldBeVisible ? Kirigami.Units.smallSpacing : 0
-            visible: Layout.preferredHeight > 0
-            opacity: Layout.preferredHeight > 0 ? 1 : 0
-            clip: true
-            // Adjust the anchors of headerMouseArea based on the panel position
-            Component.onCompleted: {
-                if (mainLayout.reverseLayout) {
-                    headerMouseArea.Layout.alignment = Qt.AlignBottom;
-                } else {
-                    headerMouseArea.Layout.alignment = Qt.AlignTop;
-                }
-            }
-
-            // Timer for hiding
-            Timer {
-                id: hideTimer
-
-                interval: 2000
-                onTriggered: {
-                    if (!headerRoot.isInteracting)
-                        headerRoot.headerVisible = false;
-                }
-            }
-
-            // Timer to check interactions
-            Timer {
-                id: interactionTimer
-
-                interval: 500
-                repeat: true
-                running: headerRoot.isInteracting
-                onTriggered: {
-                    // Check if there is still interaction with any component
-                    let stillInteracting = false;
-                    for (let i = 0; i < headerRoot.children.length; i++) {
-                        let child = headerRoot.children[i];
-                        if (child.activeFocus || (child.hasOwnProperty("pressed") && child.pressed)) {
-                            stillInteracting = true;
-                            break;
-                        }
-                    }
-                    headerRoot.isInteracting = stillInteracting;
-                    if (!stillInteracting && !headerMouseArea.containsMouse)
-                        hideTimer.restart();
-                }
-            }
-
-            // Connections to monitor interactions
-            Connections {
-                function onActiveFocusChanged() {
-                    if (target.activeFocus) {
-                        headerRoot.isInteracting = true;
-                        hideTimer.stop();
-                    }
-                }
-
-                target: headerRoot
-            }
-
-            // Intercept mouse events
-            MouseArea {
-                Layout.fillWidth: true
-                Layout.fillHeight: true
-                Layout.alignment: Qt.AlignTop
-                hoverEnabled: true
-                propagateComposedEvents: true
-                onEntered: {
-                    headerRoot.headerVisible = true;
-                    hideTimer.stop();
-                }
-                onExited: {
-                    if (!headerRoot.isInteracting)
-                        hideTimer.restart();
-                }
-                onPressed: mouse => {
-                    headerRoot.isInteracting = true;
-                    mouse.accepted = false;
-                }
-                onReleased: mouse => {
-                    headerRoot.isInteracting = false;
-                    if (!containsMouse)
-                        hideTimer.restart();
-
-                    mouse.accepted = false;
-                }
-            }
-
-            // Animations
-            Behavior on Layout.preferredHeight {
-                NumberAnimation {
-                    duration: 400
-                    easing.type: Easing.InOutCubic
-                }
-            }
-
-            Behavior on opacity {
-                NumberAnimation {
-                    duration: 400
-                    easing.type: Easing.InOutQuad
-                }
-            }
-        }
-
-        // Mouse detection area
-        MouseArea {
-            id: headerMouseArea
-
-            height: 2
-            hoverEnabled: true
-            z: 1 // Place below the header
-            propagateComposedEvents: true
-            onEntered: {
-                headerRoot.headerVisible = true;
-                hideTimer.stop();
-            }
-            onExited: {
-                if (!headerRoot.isInteracting)
-                    hideTimer.restart();
-            }
-            // Pass mouse events to child components
-            onClicked: mouse => mouse.accepted = false
-            onPressed: mouse => mouse.accepted = false
-            onReleased: mouse => mouse.accepted = false
-            onDoubleClicked: mouse => mouse.accepted = false
-            onPositionChanged: mouse => mouse.accepted = false
-            onPressAndHold: mouse => mouse.accepted = false
-
-            Layout.fillWidth: true
-            Layout.alignment: Qt.AlignTop
-        }
-
-        // WebView loader that manages the web content
         Loader {
             id: webviewLoader
 
-            // Improved the loading of the WebView & Added Error Handling
+            anchors.fill: parent
+            anchors.topMargin: popupRoot.barFloats || popupRoot.barAtBottom ? 0 : barArea.height
+            anchors.bottomMargin: popupRoot.barFloats || !popupRoot.barAtBottom ? 0 : barArea.height
+
+            // once loaded it stays: only the engine comes and goes
             active: root.expanded || item !== null || plasmoid.configuration.loadOnStartup
             asynchronous: true
             source: "WebView.qml"
-            Layout.fillWidth: true
-            Layout.fillHeight: true
-            Layout.topMargin: 0
+            onStatusChanged: if (status === Loader.Error) console.error("Failed to load WebView.qml")
+            onLoaded: {
+                item.models = Qt.binding(() => root.models);
+                item.popupOpen = Qt.binding(() => root.expanded);
+                item.floatingBarHeight = Qt.binding(() => popupRoot.barFloats && popupRoot.barShown && !popupRoot.barAtBottom ? barArea.height : 0);
+                item.start();
+                if (root.expanded)
+                    item.webview.forceActiveFocus();
+            }
+        }
 
-            // Add status handling
-            onStatusChanged: {
-                if (status === Loader.Error) {
-                    console.error("Failed to load WebView.qml");
+        Connections {
+            target: popupRoot.webviewRoot
+            function onAddressRequested() {
+                topBar.showAddress(true);
+            }
+            function onAnswerArrived() {
+                root.unread = !root.expanded;
+            }
+            function onOpenRequested() {
+                root.expanded = true;
+            }
+        }
+
+        // "Ask about the selected text": handed over once the page is there
+        Binding {
+            target: popupRoot.webviewRoot
+            when: popupRoot.webviewRoot !== null && root.pendingAsk !== ""
+            property: "pendingAsk"
+            value: root.pendingAsk
+            restoreMode: Binding.RestoreNone
+        }
+        Connections {
+            target: popupRoot.webviewRoot
+            function onAskTaken() {
+                root.pendingAsk = "";
+            }
+        }
+
+        // The screen edge that brings the floating bar back.
+        Item {
+            id: edge
+            visible: popupRoot.barFloats && !plasmoid.configuration.hideHeader
+            height: Kirigami.Units.smallSpacing
+            anchors {
+                left: parent.left
+                right: parent.right
+                top: popupRoot.barAtBottom ? undefined : parent.top
+                bottom: popupRoot.barAtBottom ? parent.bottom : undefined
+            }
+            z: 20
+            HoverHandler {
+                id: edgeHover
+            }
+        }
+
+        Item {
+            id: barArea
+
+            readonly property real hiddenOffset: popupRoot.barAtBottom ? height : -height
+            property real offset: popupRoot.barShown ? 0 : hiddenOffset
+
+            z: 10
+            width: parent.width
+            height: topBar.implicitHeight + Kirigami.Units.smallSpacing
+            y: (popupRoot.barAtBottom ? parent.height - height : 0) + offset
+            visible: offset !== hiddenOffset
+
+            Behavior on offset {
+                enabled: popupRoot.barFloats
+                NumberAnimation {
+                    duration: Kirigami.Units.longDuration
+                    easing.type: Easing.OutCubic
+                }
+            }
+
+            HoverHandler {
+                id: barHover
+            }
+
+            GlassPanel {
+                anchors.fill: parent
+                visible: popupRoot.barFloats
+                color: Kirigami.Theme.backgroundColor
+                // the page below must not get the clicks between the buttons
+                MouseArea {
+                    anchors.fill: parent
+                    hoverEnabled: true
+                    acceptedButtons: Qt.AllButtons
+                    onWheel: wheel => wheel.accepted = true
+                }
+            }
+
+            TopBar {
+                id: topBar
+                width: parent.width
+                y: popupRoot.barAtBottom ? Kirigami.Units.smallSpacing : 0
+                models: root.models
+                webviewRoot: popupRoot.webviewRoot
+                onCloseRequested: {
+                    root.expanded = false;
+                    if (popupRoot.webview)
+                        popupRoot.webview.active = false;
                 }
             }
         }
 
+        // Revealed while the pointer is on the edge or on the bar itself,
+        // and a moment longer.
+        readonly property bool barHovered: edgeHover.hovered || barHover.hovered
+        onBarHoveredChanged: {
+            if (barHovered)
+                barRevealed = true;
+            hideTimer.stop();
+            if (!barHovered)
+                hideTimer.start();
+        }
+        Timer {
+            id: hideTimer
+            interval: 800
+            onTriggered: popupRoot.barRevealed = false
+        }
+
         // While the popup is closed the page is throttled (hidden), and after
-        // `unloadAfterMinutes` the engine process is shut down entirely; the
-        // session (cookies, storage) lives on disk and the last URL reloads.
+        // `unloadAfterMinutes` the engine is shut down entirely; cookies and
+        // storage live on disk and the tabs reopen. Not while that would lose
+        // something: an answer, a draft, a call, a download. Then look again
+        // every minute.
         Binding {
-            target: webviewLoader.item ? webviewLoader.item.webview : null
+            target: popupRoot.webview
             property: "suspended"
             value: !root.expanded
             restoreMode: Binding.RestoreNone
         }
-
         Timer {
             id: idleUnloadTimer
 
-            interval: Math.max(1, plasmoid.configuration.unloadAfterMinutes) * 60000
-            running: !root.expanded && webviewLoader.item !== null && plasmoid.configuration.unloadAfterMinutes > 0 && !plasmoid.configuration.loadOnStartup
+            property bool waiting: false
+
+            interval: waiting ? 60000 : Math.max(1, plasmoid.configuration.unloadAfterMinutes) * 60000
+            repeat: true
+            running: !root.expanded && popupRoot.webview !== null && popupRoot.webview.active
+                && plasmoid.configuration.unloadAfterMinutes > 0 && !plasmoid.configuration.loadOnStartup
+            onRunningChanged: if (!running) waiting = false
             onTriggered: {
-                if (webviewLoader.item)
-                    webviewLoader.item.webview.active = false;
+                if (popupRoot.webview.busy || popupRoot.webviewRoot.downloading)
+                    waiting = true;
+                else
+                    popupRoot.webview.active = false;
             }
         }
 
-        // Monitor plasmoid expansion state
         Connections {
-            // Activate WebView when plasmoid is expanded
-            function onExpandedChanged() {
-                if (!root.expanded)
-                    return;
-                webviewLoader.active = true;
-                if (webviewLoader.item) {
-                    webviewLoader.item.webview.active = true;
-                    webviewLoader.item.webview.forceActiveFocus();
-                }
-            }
-
             target: root
+            function onExpandedChanged() {
+                popupRoot.barRevealed = false;
+                if (!root.expanded || !popupRoot.webviewRoot)
+                    return;
+                popupRoot.webviewRoot.start();
+                popupRoot.webview.forceActiveFocus();
+            }
         }
-    }
     }
 }

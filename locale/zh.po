@@ -1,347 +1,746 @@
-# SOME DESCRIPTIVE TITLE.
-# Copyright (C) YEAR THE PACKAGE'S COPYRIGHT HOLDER
-# This file is distributed under the same license as the ChatAI-Plasmoid package.
-# FIRST AUTHOR <EMAIL@ADDRESS>, YEAR.
-# 
-#, fuzzy
 msgid ""
 msgstr ""
-"Project-Id-Version: ChatAI-Plasmoid\n"
-"Report-Msgid-Bugs-To: \n"
-"Last-Translator: FULL NAME <EMAIL@ADDRESS>\n"
-"Language-Team: LANGUAGE <LL@li.org>\n"
-"Language: \n"
+"Project-Id-Version: prajna\n"
+"Report-Msgid-Bugs-To: https://github.com/postadelmaga/prajna/issues\n"
+"POT-Creation-Date: 2026-12-31 15:12+0100\n"
+"Language: zh\n"
 "MIME-Version: 1.0\n"
-"Content-Type: text/plain; charset=utf-8\n"
+"Content-Type: text/plain; charset=UTF-8\n"
 "Content-Transfer-Encoding: 8bit\n"
-"X-Generator: attranslate\n"
+"Plural-Forms: nplurals=1; plural=0;\n"
 
-#: NEEDS WORK
-msgid "Open"
-msgstr "打开"
+#: contents/config/config.qml
+msgid "Sites"
+msgstr "网站"
 
-#: NEEDS WORK
-msgid "ChatAI"
-msgstr "聊天人工智能"
+#: contents/config/config.qml
+msgid "Appearance"
+msgstr "外观"
 
-#: NEEDS WORK
-msgid "Back"
-msgstr "返回"
+#: contents/config/config.qml
+msgid "Privacy"
+msgstr "隐私"
 
-#: NEEDS WORK
-msgid "Forward"
-msgstr "转发"
+#: contents/config/config.qml
+msgid "Engine"
+msgstr "引擎"
 
-#: NEEDS WORK
-msgid "Reload"
-msgstr "重新加载"
+#: contents/ui/CompactRepresentation.qml contents/ui/WebView.qml
+#: contents/ui/main.qml
+msgid "Your answer is ready"
+msgstr "回答已就绪"
 
-#: NEEDS WORK
-msgid "Save as PDF"
-msgstr "另存为PDF"
+#: contents/ui/ConfigAppearance.qml
+msgid "Popup:"
+msgstr "弹出窗口："
 
-#: NEEDS WORK
-msgid "Save as MHTML"
-msgstr "另存为 MHTML"
+#: contents/ui/ConfigAppearance.qml
+msgid "Transparent page background"
+msgstr "透明页面背景"
 
-#: NEEDS WORK
-msgid "Open Link in Browser"
-msgstr "在浏览器中打开链接"
+#: contents/ui/ConfigAppearance.qml
+msgid "The site's own background disappears; messages, menus and the text box keep their colours."
+msgstr "网站自身的背景会消失；消息、菜单和输入框保留原来的颜色。"
 
-#: NEEDS WORK
-msgid "Copy Link Address"
-msgstr "复制链接地址"
+#: contents/ui/ConfigAppearance.qml
+msgid "Blur what is behind the popup"
+msgstr "模糊弹出窗口后面的内容"
 
-#: NEEDS WORK
-msgid "Download in progress"
-msgstr "下载中"
+#: contents/ui/ConfigAppearance.qml
+msgid "Without blur the desktop shows through sharply, which can make text harder to read."
+msgstr "没有模糊时，桌面会清晰地透出来，文字可能更难阅读。"
 
-#: NEEDS WORK
-msgid "The file "
-msgstr "文件"
+#: contents/ui/ConfigAppearance.qml
+msgid "Veil:"
+msgstr "蒙层："
 
-#: NEEDS WORK
-msgid "Open file"
-msgstr "打开文件"
+#: contents/ui/ConfigAppearance.qml contents/ui/TopBar.qml
+msgid "%1%"
+msgstr "%1%"
 
-#: NEEDS WORK
-msgid "Open folder"
-msgstr "打开文件夹"
+#: contents/ui/ConfigAppearance.qml
+msgid "A veil in the theme's colour over the blurred desktop: stronger keeps text readable on busy wallpapers."
+msgstr "在模糊的桌面上覆盖一层主题颜色：越强，文字在复杂壁纸上越清晰。"
 
-#: NEEDS WORK
-msgid "Close"
-msgstr "关闭"
+#: contents/ui/ConfigAppearance.qml
+msgid "Fine grain texture"
+msgstr "细微颗粒纹理"
 
-#: NEEDS WORK
-msgid "Cancel"
-msgstr "取消"
+#: contents/ui/ConfigAppearance.qml
+msgid "The Blur desktop effect is turned off."
+msgstr "“模糊”桌面特效已关闭。"
 
-#: NEEDS WORK
-msgid "Go back to previous page"
-msgstr "返回上一页"
+#: contents/ui/ConfigAppearance.qml
+msgid "Desktop Effects…"
+msgstr "桌面特效…"
 
-#: NEEDS WORK
-msgid "Go forward to next page"
-msgstr "前往下一页"
+#: contents/ui/ConfigAppearance.qml
+msgid "Panel icon"
+msgstr "面板图标"
 
-#: NEEDS WORK
-msgid "Return to homepage/default chat"
-msgstr "返回主页/默认聊天"
-
-#: NEEDS WORK
-msgid "Reload current page"
-msgstr "重新加载当前页面"
-
-#: NEEDS WORK
-msgid "Select or enter chat website URL"
-msgstr "选择或输入聊天网站的 URL"
-
-#: NEEDS WORK
-msgid "Header will hide automatically when not in use"
-msgstr "标题在未使用时会自动隐藏"
-
-#: NEEDS WORK
-msgid "Header will stay visible"
-msgstr "标题将保持可见"
-
-#: NEEDS WORK
-msgid "Manage downloads and download folder"
-msgstr "管理下载和下载文件夹"
-
-#: NEEDS WORK
-msgid "Open Download Folder"
-msgstr "打开下载文件夹"
-
-#: NEEDS WORK
-msgid "Choose Download Folder"
-msgstr "选择下载文件夹"
-
-#: NEEDS WORK
-msgid "Widget will stay open when clicking outside"
-msgstr "小部件在点击外部时将保持打开状态"
-
-#: NEEDS WORK
-msgid "Widget will close when clicking outside"
-msgstr "点击外部时小部件将关闭"
-
-#: NEEDS WORK
-msgid "Close the webview and release memory"
-msgstr "关闭网页视图并释放内存"
-
-#: NEEDS WORK
-msgid "Custom URL..."
-msgstr "自定义网址..."
-
-#: NEEDS WORK
+#: contents/ui/ConfigAppearance.qml
 msgid "Icon:"
 msgstr "图标："
 
-#: NEEDS WORK
-msgid "Use website favicon"
-msgstr "使用网站图标"
+#: contents/ui/ConfigAppearance.qml
+msgid "Website icon"
+msgstr "网站图标"
 
-#: NEEDS WORK
-msgid "Default adaptive icon"
-msgstr "默认自适应图标"
+#: contents/ui/ConfigAppearance.qml
+msgid "Adaptive"
+msgstr "自适应"
 
-#: NEEDS WORK
-msgid "Default dark icon"
-msgstr "默认深色图标"
+#: contents/ui/ConfigAppearance.qml
+msgid "Dark"
+msgstr "深色"
 
-#: NEEDS WORK
-msgid "Default light icon"
-msgstr "默认光标图标"
+#: contents/ui/ConfigAppearance.qml
+msgid "Light"
+msgstr "浅色"
 
-#: NEEDS WORK
-msgid "Outlined icon"
-msgstr "轮廓图标"
+#: contents/ui/ConfigAppearance.qml
+msgid "Outlined"
+msgstr "线框"
 
-#: NEEDS WORK
-msgid "Filled icon"
-msgstr "填充图标"
+#: contents/ui/ConfigAppearance.qml
+msgid "Filled"
+msgstr "填充"
 
-#: NEEDS WORK
-msgid "Colorful icon"
-msgstr "彩色图标"
+#: contents/ui/ConfigAppearance.qml
+msgid "Colorful"
+msgstr "彩色"
 
-#: NEEDS WORK
-msgid "Header Options"
-msgstr "标题选项"
+#: contents/ui/ConfigAppearance.qml
+msgid "Custom…"
+msgstr "自定义…"
 
-#: NEEDS WORK
-msgid "Hide header"
-msgstr "隐藏标题"
+#: contents/ui/ConfigAppearance.qml
+msgid "Choose…"
+msgstr "选择…"
 
-#: NEEDS WORK
-msgid "Auto-hide header (show on mouse hover)"
-msgstr "自动隐藏标题（鼠标悬停时显示）"
+#: contents/ui/ConfigAppearance.qml
+msgid "Top bar"
+msgstr "顶栏"
 
-#: NEEDS WORK
-msgid "Hide Keep Open button"
-msgstr "隐藏保持打开按钮"
+#: contents/ui/ConfigAppearance.qml
+msgid "Show:"
+msgstr "显示："
 
-#: NEEDS WORK
-msgid "Hide Custom URL button"
-msgstr "隐藏自定义网址按钮"
+#: contents/ui/ConfigAppearance.qml
+msgid "Always"
+msgstr "始终"
 
-#: NEEDS WORK
-msgid "Hide Auto-Hide button"
-msgstr "隐藏自动隐藏按钮"
+#: contents/ui/ConfigAppearance.qml contents/ui/ConfigEngine.qml
+msgid "Never"
+msgstr "从不"
 
-#: NEEDS WORK
-msgid "Hide Close button"
-msgstr "隐藏关闭按钮"
+#: contents/ui/ConfigAppearance.qml
+msgid "When the mouse is at the edge"
+msgstr "鼠标位于边缘时"
 
-#: NEEDS WORK
-msgid "Hide Home button"
-msgstr "隐藏主页按钮"
+#: contents/ui/ConfigAppearance.qml
+msgid "Switch tabs with Ctrl+Tab; the start page, reload and \"keep open\" are in the right-click menu of the panel icon."
+msgstr "使用 Ctrl+Tab 切换标签页；起始页、重新加载和“保持打开”位于面板图标的右键菜单中。"
 
-#: NEEDS WORK
-msgid "Hide Download button"
-msgstr "隐藏下载按钮"
+#: contents/ui/ConfigAppearance.qml
+msgid "Buttons:"
+msgstr "按钮："
 
-#: NEEDS WORK
-msgid "Hide navigation buttons"
-msgstr "隐藏导航按钮"
+#: contents/ui/ConfigAppearance.qml
+msgid "Back and forward"
+msgstr "后退和前进"
 
-#: NEEDS WORK
-msgid "Hide refresh button"
-msgstr "隐藏刷新按钮"
+#: contents/ui/ConfigAppearance.qml contents/ui/DownloadBar.qml
+#: contents/ui/FindBar.qml
+msgid "Close"
+msgstr "关闭"
 
-#: NEEDS WORK
-msgid "You can still use the Go back to... and Keep open actions by right-clicking the widget icon."
-msgstr "您仍然可以通过右键单击小部件图标来使用“返回到...”和“保持打开”操作。"
+#: contents/ui/ConfigEngine.qml
+msgid "Start:"
+msgstr "启动："
 
-#: NEEDS WORK
-msgid "Predefined Sites"
-msgstr "预定义站点"
+#: contents/ui/ConfigEngine.qml
+msgid "Load the chat when Plasma starts"
+msgstr "Plasma 启动时加载聊天"
 
-#: NEEDS WORK
-msgid ""
-"Claude.ai only allows account creation or Google login in well-known browsers. To use it in this "
-"Plasmoid, you need to use login credentials previously created in a traditional browser."
-msgstr "Claude.ai 仅允许在知名浏览器中创建帐户或使用 Google 登录。要在此 Plasmoid 中使用它，您需要使用在传统浏览器中先前创建的登录凭据。"
+#: contents/ui/ConfigEngine.qml
+msgid "Free memory after:"
+msgstr "释放内存："
 
-#: NEEDS WORK
-msgid "Custom Sites"
-msgstr "自定义站点"
+#: contents/ui/ConfigEngine.qml
+msgid "%1 minute closed"
+msgid_plural "%1 minutes closed"
+msgstr[0] "关闭 %1 分钟后"
 
-#: NEEDS WORK
-msgid "Site Name"
-msgstr "网站名称"
+#: contents/ui/ConfigEngine.qml
+msgid "The chat stays loaded while \"Load when Plasma starts\" is on."
+msgstr "启用“Plasma 启动时加载”时，聊天会一直保持加载。"
 
-#: NEEDS WORK
-msgid "Site URL"
-msgstr "网站网址"
+#: contents/ui/ConfigEngine.qml
+msgid "While the popup is closed the page is paused; after this time the engine stops and all its memory is freed, unless an answer, a draft, a call or a download would be lost. Your login is kept."
+msgstr "弹出窗口关闭时页面会暂停；超过此时间后引擎停止并释放全部内存，除非会丢失回答、草稿、通话或下载。登录状态会保留。"
 
-#: NEEDS WORK
-msgid "No custom sites added yet"
-msgstr "尚未添加自定义站点"
+#: contents/ui/ConfigEngine.qml
+msgid "Performance"
+msgstr "性能"
 
-#: NEEDS WORK
-msgid "Permissions"
-msgstr "权限"
+#: contents/ui/ConfigEngine.qml
+msgid "Drawing:"
+msgstr "绘制："
 
-#: NEEDS WORK
-msgid "Load website on Plasma startup"
-msgstr "在 Plasma 启动时加载网站"
+#: contents/ui/ConfigEngine.qml
+msgid "Use the integrated GPU"
+msgstr "使用集成显卡"
 
-#: NEEDS WORK
-msgid "Allow notifications"
-msgstr "允许通知"
+#: contents/ui/ConfigEngine.qml
+msgid "About half the memory of drawing on the CPU. Never uses a discrete NVIDIA card, which stays asleep."
+msgstr "内存约为使用 CPU 绘制的一半。从不使用独立 NVIDIA 显卡，使其保持休眠。"
 
-#: NEEDS WORK
-msgid "If notifications are not working create the file:"
-msgstr "如果通知无法正常工作，请创建文件："
+#: contents/ui/ConfigEngine.qml
+msgid "Frame rate:"
+msgstr "帧率："
 
-#: NEEDS WORK
-msgid "containing the following text:"
-msgstr "包含以下文本："
+#: contents/ui/ConfigEngine.qml
+msgid "%1 fps"
+msgstr "%1 fps"
 
-#: NEEDS WORK
-msgid "Allow geolocation access"
-msgstr "允许地理位置访问"
+#: contents/ui/ConfigEngine.qml
+msgid "%1 fps (recommended)"
+msgstr "%1 fps（推荐）"
 
-#: NEEDS WORK
-msgid "Allow using microphone"
-msgstr "允许使用麦克风"
+#: contents/ui/ConfigEngine.qml
+msgid "Lower values save CPU during animations such as the \"thinking\" spinner."
+msgstr "较低的值可在“思考中”等动画期间节省 CPU。"
 
-#: NEEDS WORK
-msgid "Allow using webcam"
-msgstr "允许使用网络摄像头"
+#: contents/ui/ConfigEngine.qml
+msgid "JavaScript:"
+msgstr "JavaScript："
 
-#: NEEDS WORK
-msgid "Allow screen sharing"
-msgstr "允许屏幕共享"
+#: contents/ui/ConfigEngine.qml
+msgid "Save memory (slower pages)"
+msgstr "节省内存（页面较慢）"
 
-#: NEEDS WORK
-msgid "Web Features"
-msgstr "网页功能"
+#: contents/ui/ConfigEngine.qml
+msgid "Turns off the JavaScript compiler: about 150–200 MB less on large chat sites, but pages react more slowly."
+msgstr "关闭 JavaScript 编译器：大型聊天网站可减少约 150–200 MB，但页面响应更慢。"
 
-#: NEEDS WORK
-msgid "Enable spatial navigation"
-msgstr "启用空间导航"
+#: contents/ui/ConfigEngine.qml
+msgid "Memory limit:"
+msgstr "内存限制："
 
-#: NEEDS WORK
-msgid "Allows navigation between focusable elements using arrow keys"
-msgstr "允许使用箭头键在可聚焦元素之间导航"
+#: contents/ui/ConfigEngine.qml
+msgid "%1 MB"
+msgstr "%1 MB"
 
-#: NEEDS WORK
-msgid "Allow JavaScript to paste from clipboard"
-msgstr "允许JavaScript从剪贴板粘贴"
+#: contents/ui/ConfigEngine.qml
+msgid "None"
+msgstr "无"
 
-#: NEEDS WORK
-msgid "Allow JavaScript to open new windows"
-msgstr "允许JavaScript打开新窗口"
+#: contents/ui/ConfigEngine.qml
+msgid "Approaching the limit, the engine frees caches and memory more aggressively."
+msgstr "接近限制时，引擎会更积极地释放缓存和内存。"
 
-#: NEEDS WORK
-msgid "Allow JavaScript to access clipboard"
-msgstr "允许JavaScript访问剪贴板"
+#: contents/ui/ConfigEngine.qml
+msgid "Advanced"
+msgstr "高级"
 
-#: NEEDS WORK
-msgid "Allow unknown URL schemes"
-msgstr "允许未知的 URL 方案"
+#: contents/ui/ConfigEngine.qml
+msgid "User agent:"
+msgstr "用户代理："
 
-#: NEEDS WORK
-msgid "Require user gesture for media playback"
-msgstr "需要用户手势以进行媒体播放"
+#: contents/ui/ConfigEngine.qml
+msgid "Default (Safari compatible)"
+msgstr "默认（兼容 Safari）"
 
-#: NEEDS WORK
-msgid "Enable focus on navigation"
-msgstr "启用导航焦点"
+#: contents/ui/ConfigEngine.qml
+msgid "Keyboard:"
+msgstr "键盘："
 
-#: NEEDS WORK
-msgid "Notification Settings"
-msgstr "通知设置"
+#: contents/ui/ConfigEngine.qml
+msgid "Move between links and buttons with the arrow keys"
+msgstr "使用方向键在链接和按钮之间移动"
 
-#: NEEDS WORK
-msgid "Download Folder"
-msgstr "下载文件夹"
+#: contents/ui/ConfigPrivacy.qml
+msgid "Websites may ask to:"
+msgstr "网站可以请求："
 
-#: NEEDS WORK
-msgid "Cache Management"
-msgstr "缓存管理"
+#: contents/ui/ConfigPrivacy.qml
+msgid "Show notifications"
+msgstr "显示通知"
 
-#: NEEDS WORK
-msgid "Open Cache Folder"
-msgstr "打开缓存文件夹"
+#: contents/ui/ConfigPrivacy.qml
+msgid "Use the microphone"
+msgstr "使用麦克风"
 
-#: NEEDS WORK
-msgid "Open Profile Folder"
-msgstr "打开个人资料文件夹"
+#: contents/ui/ConfigPrivacy.qml
+msgid "Use the camera"
+msgstr "使用摄像头"
 
-#: NEEDS WORK
-msgid ""
-"Cache location: %1\n"
-"Profile location: %2"
-msgstr ""
-"缓存位置：%1  \n"
-"配置文件位置：%2"
+#: contents/ui/ConfigPrivacy.qml
+msgid "Share the screen"
+msgstr "共享屏幕"
 
-#: NEEDS WORK
-msgid "General"
-msgstr "一般"
+#: contents/ui/ConfigPrivacy.qml
+msgid "Know your location"
+msgstr "获取您的位置"
 
-#: NEEDS WORK
-msgid "Appearance"
-msgstr "外观"
+#: contents/ui/ConfigPrivacy.qml
+msgid "Each site needs your permission the first time."
+msgstr "每个网站首次使用时都需要您的许可。"
+
+#: contents/ui/ConfigPrivacy.qml
+msgid "Your answers:"
+msgstr "您的选择："
+
+#: contents/ui/ConfigPrivacy.qml
+msgid "notifications"
+msgstr "通知"
+
+#: contents/ui/ConfigPrivacy.qml
+msgid "location"
+msgstr "位置"
+
+#: contents/ui/ConfigPrivacy.qml
+msgid "microphone"
+msgstr "麦克风"
+
+#: contents/ui/ConfigPrivacy.qml
+msgid "camera"
+msgstr "摄像头"
+
+#: contents/ui/ConfigPrivacy.qml
+msgid "screen"
+msgstr "屏幕"
+
+#: contents/ui/ConfigPrivacy.qml
+msgid "Forget, and ask again"
+msgstr "忘记并重新询问"
+
+#: contents/ui/ConfigPrivacy.qml
+msgid "Websites may:"
+msgstr "网站可以："
+
+#: contents/ui/ConfigPrivacy.qml
+msgid "Read the clipboard (\"paste\" buttons)"
+msgstr "读取剪贴板（“粘贴”按钮）"
+
+#: contents/ui/ConfigPrivacy.qml
+msgid "Open windows by themselves"
+msgstr "自行打开窗口"
+
+#: contents/ui/ConfigPrivacy.qml
+msgid "Play audio and video without a click"
+msgstr "无需点击即播放音频和视频"
+
+#: contents/ui/ConfigPrivacy.qml
+msgid "Login windows (\"Sign in with Google…\") always open inside the popup."
+msgstr "登录窗口（“使用 Google 登录…”）始终在此处打开。"
+
+#: contents/ui/ConfigPrivacy.qml
+msgid "Files and session"
+msgstr "文件和会话"
+
+#: contents/ui/ConfigPrivacy.qml
+msgid "Downloads:"
+msgstr "下载："
+
+#: contents/ui/ConfigPrivacy.qml
+msgid "Choose folder…"
+msgstr "选择文件夹…"
+
+#: contents/ui/ConfigPrivacy.qml
+msgid "Profile:"
+msgstr "配置文件："
+
+#: contents/ui/ConfigPrivacy.qml
+msgid "Open profile folder"
+msgstr "打开配置文件夹"
+
+#: contents/ui/ConfigPrivacy.qml
+msgid "Logins and cookies are kept in %1. Give each widget its own name to keep separate accounts."
+msgstr "登录信息和 Cookie 保存在 %1。为每个小部件设置不同的名称即可分开账户。"
+
+#: contents/ui/ConfigSites.qml
+msgid "Start page:"
+msgstr "起始页："
+
+#: contents/ui/ConfigSites.qml
+msgid "Links to new windows:"
+msgstr "新窗口链接："
+
+#: contents/ui/ConfigSites.qml
+msgid "Open in a new tab"
+msgstr "在新标签页中打开"
+
+#: contents/ui/ConfigSites.qml
+msgid "Open in the web browser"
+msgstr "在浏览器中打开"
+
+#: contents/ui/ConfigSites.qml
+msgid "Reopen the tabs of the last session"
+msgstr "重新打开上次会话的标签页"
+
+#: contents/ui/ConfigSites.qml
+msgid "Notify me when an answer is ready and the popup is closed"
+msgstr "弹出窗口关闭时，回答就绪后通知我"
+
+#: contents/ui/ConfigSites.qml
+msgid "Ask about the selected text:"
+msgstr "询问选中的文字："
+
+#: contents/ui/ConfigSites.qml
+msgid "Works in any window: opens the popup with the text you selected in the chat's text box."
+msgstr "适用于任何窗口：打开聊天，并将选中的文字放入输入框。"
+
+#: contents/ui/ConfigSites.qml
+msgid "Sites of the + button"
+msgstr "“+”按钮中的网站"
+
+#: contents/ui/ConfigSites.qml
+msgid "Built-in:"
+msgstr "内置："
+
+#: contents/ui/ConfigSites.qml
+msgid "\"Another Address…\" entry to type any address"
+msgstr "用于输入任意地址的“其他地址…”条目"
+
+#: contents/ui/ConfigSites.qml
+msgid "Your sites"
+msgstr "您的网站"
+
+#: contents/ui/ConfigSites.qml
+msgid "Added:"
+msgstr "已添加："
+
+#: contents/ui/ConfigSites.qml
+msgid "Remove %1"
+msgstr "移除 %1"
+
+#: contents/ui/ConfigSites.qml
+msgid "Add a site:"
+msgstr "添加网站："
+
+#: contents/ui/ConfigSites.qml
+msgid "Add:"
+msgstr "添加："
+
+#: contents/ui/ConfigSites.qml
+msgid "Name"
+msgstr "名称"
+
+#: contents/ui/ConfigSites.qml contents/ui/TopBar.qml
+msgid "Address, e.g. chat.mistral.ai"
+msgstr "地址，例如 chat.mistral.ai"
+
+#: contents/ui/ConfigSites.qml
+msgid "Add"
+msgstr "添加"
+
+#: contents/ui/ContextMenu.qml
+msgid "Cut"
+msgstr "剪切"
+
+#: contents/ui/ContextMenu.qml
+msgid "Copy"
+msgstr "复制"
+
+#: contents/ui/ContextMenu.qml
+msgid "Paste"
+msgstr "粘贴"
+
+#: contents/ui/ContextMenu.qml
+msgid "Select All"
+msgstr "全选"
+
+#: contents/ui/ContextMenu.qml
+msgid "Open Link in New Tab"
+msgstr "在新标签页中打开链接"
+
+#: contents/ui/ContextMenu.qml
+msgid "Open Link in Browser"
+msgstr "在浏览器中打开链接"
+
+#: contents/ui/ContextMenu.qml
+msgid "Copy Link Address"
+msgstr "复制链接地址"
+
+#: contents/ui/ContextMenu.qml
+msgid "Save Image"
+msgstr "保存图片"
+
+#: contents/ui/ContextMenu.qml
+msgid "Save Media"
+msgstr "保存媒体"
+
+#: contents/ui/ContextMenu.qml
+msgid "Open Media in Browser"
+msgstr "在浏览器中打开媒体"
+
+#: contents/ui/ContextMenu.qml
+msgid "Copy Media Address"
+msgstr "复制媒体地址"
+
+#: contents/ui/ContextMenu.qml contents/ui/TopBar.qml
+msgid "Back"
+msgstr "后退"
+
+#: contents/ui/ContextMenu.qml contents/ui/TopBar.qml
+msgid "Forward"
+msgstr "前进"
+
+#: contents/ui/ContextMenu.qml contents/ui/TopBar.qml contents/ui/main.qml
+msgid "Reload"
+msgstr "重新加载"
+
+#: contents/ui/ContextMenu.qml
+msgid "Open Page in Browser"
+msgstr "在浏览器中打开页面"
+
+#: contents/ui/DownloadBar.qml
+msgid "%1 - Completed"
+msgstr "%1 - 已完成"
+
+#: contents/ui/DownloadBar.qml
+msgid "%1 - Failed"
+msgstr "%1 - 失败"
+
+#: contents/ui/DownloadBar.qml
+msgid "%1 - Cancelled"
+msgstr "%1 - 已取消"
+
+#: contents/ui/DownloadBar.qml
+msgid "%1 - %2%%3"
+msgstr "%1 - %2%%3"
+
+#: contents/ui/DownloadBar.qml
+msgid "Open file"
+msgstr "打开文件"
+
+#: contents/ui/DownloadBar.qml
+msgid "Open folder"
+msgstr "打开文件夹"
+
+#: contents/ui/DownloadBar.qml contents/ui/WebView.qml
+msgid "Cancel"
+msgstr "取消"
+
+#: contents/ui/FindBar.qml
+msgid "Find in page..."
+msgstr "在页面中查找..."
+
+#: contents/ui/FindBar.qml
+msgid "%1 match"
+msgid_plural "%1 matches"
+msgstr[0] "%1 个匹配项"
+
+#: contents/ui/FindBar.qml
+msgid "No matches"
+msgstr "无匹配项"
+
+#: contents/ui/FindBar.qml
+msgid "Find previous"
+msgstr "查找上一个"
+
+#: contents/ui/FindBar.qml
+msgid "Find next"
+msgstr "查找下一个"
+
+#: contents/ui/TabStrip.qml
+msgid "New Tab"
+msgstr "新标签页"
+
+#: contents/ui/TabStrip.qml
+msgid "Close Tab"
+msgstr "关闭标签页"
+
+#: contents/ui/TopBar.qml
+msgid "Go to another chat"
+msgstr "转到其他聊天"
+
+#: contents/ui/TopBar.qml
+msgid "New Tab with the Start Page"
+msgstr "使用起始页新建标签页"
+
+#: contents/ui/TopBar.qml
+msgid "Another Address…"
+msgstr "其他地址…"
+
+#: contents/ui/TopBar.qml
+msgid "Closes when you click elsewhere"
+msgstr "点击其他位置时关闭"
+
+#: contents/ui/TopBar.qml
+msgid "Stays open when you click elsewhere"
+msgstr "点击其他位置时保持打开"
+
+#: contents/ui/TopBar.qml
+msgid "More actions"
+msgstr "更多操作"
+
+#: contents/ui/TopBar.qml contents/ui/main.qml
+msgid "Go to Start Page"
+msgstr "转到起始页"
+
+#: contents/ui/TopBar.qml
+msgid "Make This the Start Page"
+msgstr "设为起始页"
+
+#: contents/ui/TopBar.qml
+msgid "Find in Page…"
+msgstr "在页面中查找…"
+
+#: contents/ui/TopBar.qml
+msgid "Open in the Web Browser"
+msgstr "在浏览器中打开"
+
+#: contents/ui/TopBar.qml
+msgid "Zoom"
+msgstr "缩放"
+
+#: contents/ui/TopBar.qml
+msgid "Smaller"
+msgstr "缩小"
+
+#: contents/ui/TopBar.qml
+msgid "Normal size"
+msgstr "正常大小"
+
+#: contents/ui/TopBar.qml
+msgid "Larger"
+msgstr "放大"
+
+#: contents/ui/TopBar.qml
+msgid "Open Download Folder"
+msgstr "打开下载文件夹"
+
+#: contents/ui/TopBar.qml
+msgid "Auto-hide This Bar"
+msgstr "自动隐藏此栏"
+
+#: contents/ui/TopBar.qml
+msgid "Close and free the memory"
+msgstr "关闭并释放内存"
+
+#: contents/ui/WebView.qml
+msgid "Prajna"
+msgstr "Prajna"
+
+#: contents/ui/WebView.qml
+msgid "Show notifications?"
+msgstr "显示通知？"
+
+#: contents/ui/WebView.qml
+msgid "Know your location?"
+msgstr "获取您的位置？"
+
+#: contents/ui/WebView.qml
+msgid "Use the microphone?"
+msgstr "使用麦克风？"
+
+#: contents/ui/WebView.qml
+msgid "Use the camera?"
+msgstr "使用摄像头？"
+
+#: contents/ui/WebView.qml
+msgid "Use the microphone and the camera?"
+msgstr "使用麦克风和摄像头？"
+
+#: contents/ui/WebView.qml
+msgid "See your screen?"
+msgstr "查看您的屏幕？"
+
+#: contents/ui/WebView.qml
+msgid "Allow"
+msgstr "允许"
+
+#: contents/ui/WebView.qml
+msgid "Block"
+msgstr "阻止"
+
+#: contents/ui/WebView.qml
+msgid "Supported files (%1)"
+msgstr "支持的文件 (%1)"
+
+#: contents/ui/WebView.qml
+msgid "All files (*)"
+msgstr "所有文件 (*)"
+
+#: contents/ui/WebView.qml
+msgid "The text is on the clipboard: paste it in the chat."
+msgstr "文字已在剪贴板中：请粘贴到聊天中。"
+
+#: contents/ui/WebView.qml
+msgid "Open"
+msgstr "打开"
+
+#: contents/ui/WebView.qml
+msgid "Choose a file to upload"
+msgstr "选择要上传的文件"
+
+#: contents/ui/WebView.qml
+msgid "OK"
+msgstr "确定"
+
+#: contents/ui/WebView.qml
+msgid "This page doesn't take files here."
+msgstr "此页面不能在此处接收文件。"
+
+#: contents/ui/WebView.qml
+msgid "Too big to drop (64 MB at most): use the page's upload button."
+msgstr "文件过大，无法拖放（最大 64 MB）：请使用页面的上传按钮。"
+
+#: contents/ui/WebView.qml
+msgid "Only files can be dropped, not folders."
+msgstr "只能拖放文件，不能拖放文件夹。"
+
+#: contents/ui/WebView.qml
+msgid "Download completed"
+msgstr "下载完成"
+
+#: contents/ui/WebView.qml
+msgid "Download failed"
+msgstr "下载失败"
+
+#: contents/ui/WebView.qml
+msgid "The chat is paused"
+msgstr "聊天已暂停"
+
+#: contents/ui/WebView.qml
+msgid "Resume"
+msgstr "继续"
+
+#: contents/ui/WebView.qml
+msgid "The web engine could not start"
+msgstr "无法启动网页引擎"
+
+#: contents/ui/WebView.qml
+msgid "Retry"
+msgstr "重试"
+
+#: contents/ui/WebView.qml
+msgid "Drop here to add it to the chat"
+msgstr "拖放到此处以添加到聊天"
+
+#: contents/ui/Welcome.qml
+msgid "Which AI do you use?"
+msgstr "您使用哪些 AI？"
+
+#: contents/ui/Welcome.qml
+msgid "The first one you pick opens at the start. You can change this in the settings."
+msgstr "您选择的第一个会在启动时打开。可以在设置中更改。"
+
+#: contents/ui/Welcome.qml
+msgid "Start"
+msgstr "开始"
+
+#: contents/ui/main.qml
+msgid "Prajna: ask about the selected text"
+msgstr "Prajna：询问选中的文字"
+
+#: contents/ui/main.qml
+msgid "Ask About the Selected Text"
+msgstr "询问选中的文字"
+
+#: contents/ui/main.qml
+msgid "Keep Open"
+msgstr "保持打开"

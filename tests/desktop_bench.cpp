@@ -14,7 +14,7 @@
 // blur), next to the engine processes. Not run by ctest: it opens a window.
 //
 //   prajna-desktop-bench --engine <prajna-engine> --page <bench_page.html>
-//       [--scenario static|type12|stream] [--seconds 8] [--transparent 1]
+//       [--scenario static|type12|stream|scroll] [--grab <out.png>] [--seconds 8] [--transparent 1]
 //       [--blur 1] [--gpu 1] [--fps 30] [--nodes 58] [--grain <grain.png>]
 //       [--import <dir with io/github/postadelmaga/prajna>]  (another build)
 //
@@ -125,7 +125,7 @@ int main(int argc, char **argv)
     const QCommandLineOption oEngine(QStringLiteral("engine"), QStringLiteral("prajna-engine path"), QStringLiteral("path"));
     const QCommandLineOption oPage(QStringLiteral("page"), QStringLiteral("bench_page.html"), QStringLiteral("path"));
     const QCommandLineOption oGrain(QStringLiteral("grain"), QStringLiteral("grain.png"), QStringLiteral("path"));
-    const QCommandLineOption oScenario(QStringLiteral("scenario"), QStringLiteral("static|type12|stream"), QStringLiteral("name"), QStringLiteral("type12"));
+    const QCommandLineOption oScenario(QStringLiteral("scenario"), QStringLiteral("static|type12|stream|scroll"), QStringLiteral("name"), QStringLiteral("type12"));
     const QCommandLineOption oSeconds(QStringLiteral("seconds"), QStringLiteral("measured seconds"), QStringLiteral("s"), QStringLiteral("8"));
     const QCommandLineOption oTransparent(QStringLiteral("transparent"), QStringLiteral("0/1"), QStringLiteral("b"), QStringLiteral("1"));
     const QCommandLineOption oBlur(QStringLiteral("blur"), QStringLiteral("0/1"), QStringLiteral("b"), QStringLiteral("1"));
@@ -134,7 +134,8 @@ int main(int argc, char **argv)
     const QCommandLineOption oNodes(QStringLiteral("nodes"), QStringLiteral("chat turns"), QStringLiteral("n"), QStringLiteral("58"));
     const QCommandLineOption oImport(QStringLiteral("import"), QStringLiteral("QML import dir of the plugin"), QStringLiteral("dir"),
                                      QStringLiteral(PRAJNA_QML_IMPORT_DIR));
-    cl.addOptions({oEngine, oPage, oGrain, oScenario, oSeconds, oTransparent, oBlur, oGpu, oFps, oNodes, oImport});
+    const QCommandLineOption oGrab(QStringLiteral("grab"), QStringLiteral("save the window as an image and exit"), QStringLiteral("file"));
+    cl.addOptions({oGrab, oEngine, oPage, oGrain, oScenario, oSeconds, oTransparent, oBlur, oGpu, oFps, oNodes, oImport});
     cl.process(app);
     const bool transparent = cl.value(oTransparent) == QLatin1String("1");
     const bool blur = cl.value(oBlur) == QLatin1String("1") && transparent;
@@ -225,6 +226,14 @@ int main(int argc, char **argv)
     QTest::qWait(500);
     settle();
 
+    if (cl.isSet(oGrab)) {
+        js(QStringLiteral("document.activeElement.blur()")); // no blinking caret
+        settle();
+        const bool saved = window.grabWindow().save(cl.value(oGrab));
+        delete root;
+        return saved ? 0 : 1;
+    }
+
     const QString scenario = cl.value(oScenario);
     const double seconds = cl.value(oSeconds).toDouble();
     const QHash<QString, double> c0 = sample();
@@ -247,6 +256,15 @@ int main(int argc, char **argv)
             QCoreApplication::sendEvent(web, &press);
             QCoreApplication::sendEvent(web, &release);
             QTest::qWait(83);
+        }
+    } else if (scenario == QLatin1String("scroll")) {
+        // a touchpad: 60 small steps a second, up and back down
+        for (int i = 0; clock.elapsed() < seconds * 1000; ++i) {
+            const int dy = (i / 90) % 2 ? -14 : 14;
+            const QPointF pos(300, 400);
+            QWheelEvent wheel(pos, window.mapToGlobal(pos), QPoint(0, dy), QPoint(0, dy * 4), Qt::NoButton, Qt::NoModifier, Qt::NoScrollPhase, false);
+            QCoreApplication::sendEvent(web, &wheel);
+            QTest::qWait(16);
         }
     } else {
         QTest::qWait(int(seconds * 1000));
@@ -275,6 +293,7 @@ int main(int argc, char **argv)
                     {QStringLiteral("seconds"), dt},
                     {QStringLiteral("window_fps"), qRound(swapCount / dt * 10) / 10.0},
                     {QStringLiteral("exposed"), window.isExposed()},
+                    {QStringLiteral("zero_copy"), web->property("zeroCopy").toBool()},
                     {QStringLiteral("scene_graph"), window.rhi() ? QString::fromLatin1(window.rhi()->backendName()) : QStringLiteral("software")},
                     {QStringLiteral("cpu"), cpu},
                     {QStringLiteral("host_rss_mb"), rssKb(getpid()) / 1024},

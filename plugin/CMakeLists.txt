@@ -6,10 +6,10 @@
 # QML_IMPORT_PATH tweaks.
 ecm_add_qml_module(prajnaplugin URI "io.github.postadelmaga.prajna" GENERATE_PLUGIN_SOURCE)
 
-target_sources(prajnaplugin PRIVATE websurface.cpp websurface.h frametexture.cpp frametexture.h popupblur.cpp popupblur.h)
+target_sources(prajnaplugin PRIVATE websurface.cpp websurface.h frametexture.cpp frametexture.h popupblur.cpp popupblur.h askshortcut.cpp askshortcut.h dmabuf.cpp dmabuf.h)
 target_compile_definitions(prajnaplugin PRIVATE
     PRAJNA_ENGINE_BUILD_PATH="$<TARGET_FILE:prajna-engine>")
-target_link_libraries(prajnaplugin PRIVATE Qt::Quick Qt::Qml Qt::Gui Qt::GuiPrivate KF6::WindowSystem PkgConfig::XKBCOMMON ${CMAKE_DL_LIBS})
+target_link_libraries(prajnaplugin PRIVATE Qt::Quick Qt::Qml Qt::Gui Qt::GuiPrivate KF6::WindowSystem KF6::GlobalAccel KF6::GuiAddons PkgConfig::XKBCOMMON PkgConfig::EGL ${CMAKE_DL_LIBS})
 add_dependencies(prajnaplugin prajna-engine)
 
 install(TARGETS prajnaplugin LIBRARY DESTINATION ${PRAJNA_PACKAGE_LIBDIR})

@@ -18,7 +18,7 @@ die()  { echo -e "\n${RED}✗ ERROR:${NC} $*\n" >&2; show_help; exit 1; }
 show_help() {
     echo -e "${BOLD}Missing dependencies? On Arch / CachyOS / Manjaro:${NC}"
     echo "    sudo pacman -S --needed base-devel cmake extra-cmake-modules qt6-base qt6-declarative \\"
-    echo "        kwindowsystem wpewebkit libxkbcommon zip"
+    echo "        kwindowsystem kglobalaccel kguiaddons gettext wpewebkit libxkbcommon zip"
     echo "  WPE WebKit >= 2.48 with the WPE Platform API is required."
 }
 

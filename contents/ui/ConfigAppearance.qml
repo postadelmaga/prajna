@@ -31,12 +31,7 @@ KCM.SimpleKCM {
     property bool cfg_hideHeader
     property bool cfg_autoHideHeader
     property bool cfg_hideNavigationButtons
-    property bool cfg_hideKeepOpen
     property bool cfg_hideCloseButton
-    property bool cfg_hideHomeButton
-    property bool cfg_hideRefreshButton
-    property bool cfg_hidePrintButton // the auto-hide toggle (historical name)
-    property bool cfg_hideDownloadButton
 
     // Small grey explanation under a control.
     component Hint: QQC2.Label {
@@ -164,7 +159,7 @@ KCM.SimpleKCM {
 
         QQC2.ComboBox {
             Kirigami.FormData.label: i18n("Show:")
-            model: [i18n("Always"), i18n("When the mouse is near the top"), i18n("Never")]
+            model: [i18n("Always"), i18n("When the mouse is at the edge"), i18n("Never")]
             currentIndex: page.cfg_hideHeader ? 2 : (page.cfg_autoHideHeader ? 1 : 0)
             onActivated: index => {
                 page.cfg_hideHeader = index === 2;
@@ -173,7 +168,7 @@ KCM.SimpleKCM {
         }
         Hint {
             visible: page.cfg_hideHeader
-            text: i18n("Start page, reload and \"keep open\" stay available by right-clicking the panel icon.")
+            text: i18n("Switch tabs with Ctrl+Tab; the start page, reload and \"keep open\" are in the right-click menu of the panel icon.")
         }
 
         ColumnLayout {
@@ -187,41 +182,9 @@ KCM.SimpleKCM {
                 onToggled: page.cfg_hideNavigationButtons = !checked
             }
             QQC2.CheckBox {
-                text: i18n("Keep open")
-                checked: !page.cfg_hideKeepOpen
-                onToggled: page.cfg_hideKeepOpen = !checked
-            }
-            QQC2.CheckBox {
                 text: i18n("Close")
                 checked: !page.cfg_hideCloseButton
                 onToggled: page.cfg_hideCloseButton = !checked
-            }
-        }
-
-        ColumnLayout {
-            Kirigami.FormData.label: i18n("In the ⋯ menu:")
-            enabled: !page.cfg_hideHeader
-            spacing: 0
-
-            QQC2.CheckBox {
-                text: i18n("Start page")
-                checked: !page.cfg_hideHomeButton
-                onToggled: page.cfg_hideHomeButton = !checked
-            }
-            QQC2.CheckBox {
-                text: i18n("Reload")
-                checked: !page.cfg_hideRefreshButton
-                onToggled: page.cfg_hideRefreshButton = !checked
-            }
-            QQC2.CheckBox {
-                text: i18n("Auto-hide toggle")
-                checked: !page.cfg_hidePrintButton
-                onToggled: page.cfg_hidePrintButton = !checked
-            }
-            QQC2.CheckBox {
-                text: i18n("Downloads")
-                checked: !page.cfg_hideDownloadButton
-                onToggled: page.cfg_hideDownloadButton = !checked
             }
         }
     }

@@ -12,6 +12,7 @@ import QtQuick.Layouts
 
 import org.kde.kirigami as Kirigami
 import org.kde.kcmutils as KCM
+import org.kde.kquickcontrols as KQuickControls
 
 import "sites.js" as Sites
 
@@ -24,6 +25,8 @@ KCM.SimpleKCM {
     property bool cfg_hideCustomURL
     property bool cfg_linksInTabs
     property bool cfg_reopenTabs
+    property bool cfg_notifyAnswer
+    property string cfg_askShortcut
 
     property bool cfg_showChatGPT
     property bool cfg_showClaude
@@ -97,9 +100,30 @@ KCM.SimpleKCM {
             onToggled: page.cfg_reopenTabs = checked
         }
 
+        QQC2.CheckBox {
+            text: i18n("Notify me when an answer is ready and the popup is closed")
+            checked: page.cfg_notifyAnswer
+            onToggled: page.cfg_notifyAnswer = checked
+        }
+
+        KQuickControls.KeySequenceItem {
+            Kirigami.FormData.label: i18n("Ask about the selected text:")
+            keySequence: page.cfg_askShortcut
+            modifierlessAllowed: false
+            onKeySequenceModified: page.cfg_askShortcut = keySequence.toString()
+        }
+        QQC2.Label {
+            Layout.fillWidth: true
+            Layout.maximumWidth: Kirigami.Units.gridUnit * 22
+            wrapMode: Text.Wrap
+            font: Kirigami.Theme.smallFont
+            opacity: 0.7
+            text: i18n("Works in any window: opens the popup with the text you selected in the chat's text box.")
+        }
+
         Kirigami.Separator {
             Kirigami.FormData.isSection: true
-            Kirigami.FormData.label: i18n("Sites in the list")
+            Kirigami.FormData.label: i18n("Sites of the + button")
         }
 
         GridLayout {
@@ -121,7 +145,7 @@ KCM.SimpleKCM {
         }
 
         QQC2.CheckBox {
-            text: i18n("\"Custom URL…\" entry to type any address")
+            text: i18n("\"Another Address…\" entry to type any address")
             checked: !page.cfg_hideCustomURL
             onToggled: page.cfg_hideCustomURL = !checked
         }

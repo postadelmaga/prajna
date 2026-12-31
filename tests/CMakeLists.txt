@@ -13,6 +13,12 @@ add_test(NAME websurface_input_test_rhi
 set_tests_properties(websurface_input_test_rhi PROPERTIES
     ENVIRONMENT "QT_QPA_PLATFORM=wayland;PRAJNA_SLOT_RELEASE_DELAY_S=1;PRAJNA_TEST_REQUIRE_RHI=1"
     SKIP_RETURN_CODE 77 TIMEOUT 120)
+# And with the engine on the GPU: zero-copy frames (dma-buf) where possible.
+add_test(NAME websurface_input_test_gpu
+         COMMAND sh -c "[ -n \"$WAYLAND_DISPLAY\" ] || exit 77; exec \"$1\"" sh $<TARGET_FILE:websurface_input_test>)
+set_tests_properties(websurface_input_test_gpu PROPERTIES
+    ENVIRONMENT "QT_QPA_PLATFORM=wayland;PRAJNA_TEST_REQUIRE_RHI=1;PRAJNA_TEST_GPU=1"
+    SKIP_RETURN_CODE 77 TIMEOUT 120)
 
 add_executable(transparent_background_test transparent_background_test.cpp)
 target_link_libraries(transparent_background_test PRIVATE Qt::Test Qt::Quick Qt::Qml)

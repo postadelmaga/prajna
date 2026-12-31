@@ -13,6 +13,13 @@
  *            [--zurf-url=<url>] [--zurf-w=<w>] [--zurf-h=<h>]
  *            [--zurf-frame-events] [--zurf-scale=<percent>]
  *
+ *            [--transparent]   initial value of the preference
+ *            [--dmabuf-device=<render node> --dmabuf-modifiers=<hex,...>]
+ *
+ * With the --dmabuf options, and if the engine draws on that same GPU,
+ * frames travel as dma-buf file descriptors on the control plane instead
+ * (ZURF_EV_DMABUF*), and the frame plane below stays unused.
+ *
  * Two planes:
  *  - FRAME PLANE: a seqlock'd latest-value BGRA slot mmap'ed from <path>.
  *    Writer = engine, reader = host. With --zurf-frame-events the engine
@@ -113,6 +120,15 @@ enum {
   ZURF_OP_RELOAD_BYPASS = 45,       /* - reload ignoring cache */
   ZURF_OP_TAB_NEW_BACKGROUND = 46, /* url — a tab that loads only once
                                     * switched to (restored sessions) */
+  ZURF_OP_SCRIPT_DIALOG_REPLY = 47, /* 2x i32 (request id, accept) + utf-8 prompt text */
+  ZURF_OP_SET_ZOOM = 48,            /* 1x i32 page zoom, percent (all tabs) */
+  ZURF_OP_IME_PREEDIT = 49,         /* 1x i32 cursor (characters) + utf-8 text being
+                                     * composed; empty = composition over */
+  ZURF_OP_IME_COMMIT = 50,          /* utf-8 text from the input method */
+  ZURF_OP_SAVE_MEDIA = 51,          /* utf-8 url (http, data: or blob:) to download */
+  ZURF_OP_DROP_FILES = 52,          /* 2x i32 (x, y) + '\n'-separated paths;
+                                     * answered by ZURF_EV_DROP_RESULT */
+  ZURF_OP_DMABUF_RELEASE = 53,      /* 1x i32 buffer id: no longer on screen */
 };
 
 enum {
@@ -154,7 +170,44 @@ enum {
   ZURF_EV_FIND_RESULT = 106,     /* 1x i32 match count (0 = not found) */
   ZURF_EV_CLIPBOARD_SET = 107,   /* page wrote the clipboard: clipboard blob */
   ZURF_EV_CRASHED = 108,         /* - web process gone (engine reloads it) */
+  ZURF_EV_SCRIPT_DIALOG = 109,   /* 2x i32 (request id, ZURF_DIALOG_*) + utf-8
+                                  * message '\0' default text '\0' page url */
+  ZURF_EV_IME_CURSOR = 110,      /* 4x i32 caret rectangle, logical pixels */
+  ZURF_EV_TAB_STATE = 111,       /* 2x i32 (tab id, ZURF_STATE_* flags) */
+  ZURF_EV_ANSWER_READY = 112,    /* 1x i32 tab id: text stopped arriving after the
+                                  * user sent something */
+  ZURF_EV_DROP_RESULT = 113,     /* 1x i32 ZURF_DROP_* */
+  ZURF_EV_DMABUF = 115,          /* a GPU buffer, sent once with its plane fds
+                                  * attached (SCM_RIGHTS): 5x i32 (id, w, h,
+                                  * fourcc, planes) + u64 modifier + planes x
+                                  * 2x u32 (offset, stride) */
+  ZURF_EV_DMABUF_FRAME = 116,    /* 1x i32 id: show this buffer. The engine
+                                  * draws in it again only after
+                                  * ZURF_OP_DMABUF_RELEASE */
+  ZURF_EV_DMABUF_GONE = 117,     /* 1x i32 id: WebKit freed the buffer */
+  ZURF_EV_REQUESTS_GONE = 114,   /* 1x i32 request id: withdrawn (its tab closed) */
 };
+
+enum {
+  ZURF_DIALOG_CONFIRM = 1,
+  ZURF_DIALOG_PROMPT = 2,
+};
+
+/* What stopping the engine now would interrupt or lose. */
+enum {
+  ZURF_STATE_ANSWERING = 1, /* an answer is arriving */
+  ZURF_STATE_DRAFT = 2,     /* unsent text in the page */
+  ZURF_STATE_AUDIO = 4,     /* playing sound */
+  ZURF_STATE_CAPTURE = 8,   /* using the microphone, camera or screen */
+};
+
+enum {
+  ZURF_DROP_OK = 0,
+  ZURF_DROP_REFUSED = 1, /* the page doesn't take files there */
+  ZURF_DROP_TOO_BIG = 2, /* more than ZURF_DROP_MAX_BYTES */
+  ZURF_DROP_UNREADABLE = 3,
+};
+#define ZURF_DROP_MAX_BYTES (64 * 1024 * 1024)
 
 enum {
   ZURF_PERM_NOTIFICATIONS = 1,

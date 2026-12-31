@@ -29,6 +29,7 @@ KCM.SimpleKCM {
     property bool cfg_playbackRequiresUserGesture
     property string cfg_downloadPath
     property string cfg_webEngineProfileName
+    property var cfg_sitePermissions: []
 
     readonly property string dataRoot: StandardPaths.writableLocation(StandardPaths.GenericDataLocation).toString().replace(/^file:\/\//, "") + "/prajna/"
     readonly property string profileName: cfg_webEngineProfileName.trim() || "default"
@@ -44,7 +45,7 @@ KCM.SimpleKCM {
 
     Kirigami.FormLayout {
         ColumnLayout {
-            Kirigami.FormData.label: i18n("Websites may:")
+            Kirigami.FormData.label: i18n("Websites may ask to:")
             spacing: 0
 
             QQC2.CheckBox {
@@ -72,6 +73,54 @@ KCM.SimpleKCM {
                 checked: page.cfg_geolocationEnabled
                 onToggled: page.cfg_geolocationEnabled = checked
             }
+        }
+        Hint {
+            text: i18n("Each site needs your permission the first time.")
+        }
+
+        ColumnLayout {
+            Kirigami.FormData.label: i18n("Your answers:")
+            visible: page.cfg_sitePermissions.length > 0
+            spacing: 0
+
+            Repeater {
+                model: page.cfg_sitePermissions
+                RowLayout {
+                    id: entry
+                    required property string modelData
+                    readonly property var parts: modelData.split("|")
+                    readonly property var names: ({
+                        "notifications": i18n("notifications"),
+                        "location": i18n("location"),
+                        "microphone": i18n("microphone"),
+                        "camera": i18n("camera"),
+                        "screen": i18n("screen")
+                    })
+                    Kirigami.Icon {
+                        source: entry.parts[2] === "1" ? "dialog-ok" : "dialog-cancel"
+                        Layout.preferredWidth: Kirigami.Units.iconSizes.small
+                        Layout.preferredHeight: Kirigami.Units.iconSizes.small
+                    }
+                    QQC2.Label {
+                        text: entry.parts[0].replace(/^https?:\/\//, "") + ": " + (entry.names[entry.parts[1]] || entry.parts[1])
+                        textFormat: Text.PlainText
+                    }
+                    QQC2.ToolButton {
+                        icon.name: "edit-delete-remove"
+                        display: QQC2.AbstractButton.IconOnly
+                        text: i18n("Forget, and ask again")
+                        QQC2.ToolTip.text: text
+                        QQC2.ToolTip.visible: hovered
+                        onClicked: page.cfg_sitePermissions = page.cfg_sitePermissions.filter(e => e !== entry.modelData)
+                    }
+                }
+            }
+        }
+
+        ColumnLayout {
+            Kirigami.FormData.label: i18n("Websites may:")
+            spacing: 0
+
             QQC2.CheckBox {
                 text: i18n("Read the clipboard (\"paste\" buttons)")
                 checked: page.cfg_javascriptCanAccessClipboard

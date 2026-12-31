@@ -20,6 +20,7 @@ GlassPanel {
     property var webviewItem
     property alias findText: findField.text
     property int matches: -1
+    property real topOffset: 0
 
     signal closeRequested()
 
@@ -32,6 +33,7 @@ GlassPanel {
         top: parent.top
         right: parent.right
         margins: Kirigami.Units.largeSpacing
+        topMargin: Kirigami.Units.largeSpacing + topOffset
     }
 
     RowLayout {
@@ -60,7 +62,8 @@ GlassPanel {
                 else
                     webviewItem.stopFinding();
             }
-            onAccepted: if (webviewItem && text) webviewItem.findText(text)
+            Keys.onReturnPressed: event => findBar.next(event.modifiers & Qt.ShiftModifier)
+            Keys.onEnterPressed: event => findBar.next(event.modifiers & Qt.ShiftModifier)
             Keys.onEscapePressed: findBar.closeRequested()
         }
 
@@ -73,7 +76,8 @@ GlassPanel {
         PlasmaComponents3.ToolButton {
             icon.name: "go-up"
             display: PlasmaComponents3.AbstractButton.IconOnly
-            onClicked: if (webviewItem) webviewItem.findText(findField.text, true)
+            text: i18n("Find previous")
+            onClicked: findBar.next(true)
             PlasmaComponents3.ToolTip.text: i18n("Find previous")
             PlasmaComponents3.ToolTip.visible: hovered
             enabled: findField.text !== ""
@@ -82,7 +86,8 @@ GlassPanel {
         PlasmaComponents3.ToolButton {
             icon.name: "go-down"
             display: PlasmaComponents3.AbstractButton.IconOnly
-            onClicked: if (webviewItem) webviewItem.findText(findField.text)
+            text: i18n("Find next")
+            onClicked: findBar.next(false)
             PlasmaComponents3.ToolTip.text: i18n("Find next")
             PlasmaComponents3.ToolTip.visible: hovered
             enabled: findField.text !== ""
@@ -95,6 +100,31 @@ GlassPanel {
             PlasmaComponents3.ToolTip.visible: hovered
             onClicked: findBar.closeRequested()
         }
+    }
+
+    Shortcut {
+        sequences: [StandardKey.FindNext]
+        enabled: findBar.visible
+        onActivated: findBar.next(false)
+    }
+    Shortcut {
+        sequences: [StandardKey.FindPrevious]
+        enabled: findBar.visible
+        onActivated: findBar.next(true)
+    }
+
+    // The engine ends a search when another tab comes to the front: search
+    // there too.
+    readonly property int currentTab: webviewItem ? webviewItem.currentTab : -1
+    onCurrentTabChanged: {
+        matches = -1;
+        if (visible && findField.text)
+            webviewItem.findText(findField.text);
+    }
+
+    function next(backwards) {
+        if (webviewItem && findField.text)
+            webviewItem.findText(findField.text, !!backwards);
     }
 
     function focusAndSelect() {

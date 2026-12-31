@@ -1,352 +1,748 @@
-# SOME DESCRIPTIVE TITLE.
-# Copyright (C) YEAR THE PACKAGE'S COPYRIGHT HOLDER
-# This file is distributed under the same license as the ChatAI-Plasmoid package.
-# FIRST AUTHOR <EMAIL@ADDRESS>, YEAR.
-# 
-#, fuzzy
 msgid ""
 msgstr ""
-"Project-Id-Version: ChatAI-Plasmoid\n"
-"Report-Msgid-Bugs-To: \n"
-"Last-Translator: FULL NAME <EMAIL@ADDRESS>\n"
-"Language-Team: LANGUAGE <LL@li.org>\n"
-"Language: \n"
+"Project-Id-Version: prajna\n"
+"Report-Msgid-Bugs-To: https://github.com/postadelmaga/prajna/issues\n"
+"POT-Creation-Date: 2026-12-31 15:12+0100\n"
+"Language: de\n"
 "MIME-Version: 1.0\n"
-"Content-Type: text/plain; charset=utf-8\n"
+"Content-Type: text/plain; charset=UTF-8\n"
 "Content-Transfer-Encoding: 8bit\n"
-"X-Generator: attranslate\n"
+"Plural-Forms: nplurals=2; plural=(n != 1);\n"
 
-#: NEEDS WORK
-msgid "Open"
-msgstr "Öffnen"
+#: contents/config/config.qml
+msgid "Sites"
+msgstr "Seiten"
 
-#: NEEDS WORK
-msgid "ChatAI"
-msgstr "ChatAI"
+#: contents/config/config.qml
+msgid "Appearance"
+msgstr "Erscheinungsbild"
 
-#: NEEDS WORK
-msgid "Back"
-msgstr "Zurück"
+#: contents/config/config.qml
+msgid "Privacy"
+msgstr "Privatsphäre"
 
-#: NEEDS WORK
-msgid "Forward"
-msgstr "Weiter"
+#: contents/config/config.qml
+msgid "Engine"
+msgstr "Engine"
 
-#: NEEDS WORK
-msgid "Reload"
-msgstr "Neu laden"
+#: contents/ui/CompactRepresentation.qml contents/ui/WebView.qml
+#: contents/ui/main.qml
+msgid "Your answer is ready"
+msgstr "Ihre Antwort ist da"
 
-#: NEEDS WORK
-msgid "Save as PDF"
-msgstr "Als PDF speichern"
+#: contents/ui/ConfigAppearance.qml
+msgid "Popup:"
+msgstr "Fenster:"
 
-#: NEEDS WORK
-msgid "Save as MHTML"
-msgstr "Als MHTML speichern"
+#: contents/ui/ConfigAppearance.qml
+msgid "Transparent page background"
+msgstr "Transparenter Seitenhintergrund"
 
-#: NEEDS WORK
-msgid "Open Link in Browser"
-msgstr "Link im Browser öffnen"
+#: contents/ui/ConfigAppearance.qml
+msgid "The site's own background disappears; messages, menus and the text box keep their colours."
+msgstr "Der Hintergrund der Seite verschwindet; Nachrichten, Menüs und das Textfeld behalten ihre Farben."
 
-#: NEEDS WORK
-msgid "Copy Link Address"
-msgstr "Link-Adresse kopieren"
+#: contents/ui/ConfigAppearance.qml
+msgid "Blur what is behind the popup"
+msgstr "Hintergrund des Fensters weichzeichnen"
 
-#: NEEDS WORK
-msgid "Download in progress"
-msgstr "Download wird durchgeführt"
+#: contents/ui/ConfigAppearance.qml
+msgid "Without blur the desktop shows through sharply, which can make text harder to read."
+msgstr "Ohne Weichzeichnen scheint die Arbeitsfläche scharf durch, was Text schwerer lesbar machen kann."
 
-#: NEEDS WORK
-msgid "The file "
-msgstr "Die Datei"
+#: contents/ui/ConfigAppearance.qml
+msgid "Veil:"
+msgstr "Schleier:"
 
-#: NEEDS WORK
-msgid "Open file"
-msgstr "Datei öffnen"
+#: contents/ui/ConfigAppearance.qml contents/ui/TopBar.qml
+msgid "%1%"
+msgstr "%1 %"
 
-#: NEEDS WORK
-msgid "Open folder"
-msgstr "Ordner öffnen"
+#: contents/ui/ConfigAppearance.qml
+msgid "A veil in the theme's colour over the blurred desktop: stronger keeps text readable on busy wallpapers."
+msgstr "Ein Schleier in der Farbe des Designs über der weichgezeichneten Arbeitsfläche: Je stärker, desto lesbarer bleibt Text auf unruhigen Hintergründen."
 
-#: NEEDS WORK
-msgid "Close"
-msgstr "Schließen"
+#: contents/ui/ConfigAppearance.qml
+msgid "Fine grain texture"
+msgstr "Feine Körnung"
 
-#: NEEDS WORK
-msgid "Cancel"
-msgstr "Abbrechen"
+#: contents/ui/ConfigAppearance.qml
+msgid "The Blur desktop effect is turned off."
+msgstr "Der Arbeitsflächen-Effekt „Verwischen“ ist ausgeschaltet."
 
-#: NEEDS WORK
-msgid "Go back to previous page"
-msgstr "Gehe zurück zur vorherigen Seite"
+#: contents/ui/ConfigAppearance.qml
+msgid "Desktop Effects…"
+msgstr "Arbeitsflächen-Effekte …"
 
-#: NEEDS WORK
-msgid "Go forward to next page"
-msgstr "Gehe zur nächsten Seite"
+#: contents/ui/ConfigAppearance.qml
+msgid "Panel icon"
+msgstr "Symbol in der Leiste"
 
-#: NEEDS WORK
-msgid "Return to homepage/default chat"
-msgstr "Zurück zur Startseite/Standard-Chat"
-
-#: NEEDS WORK
-msgid "Reload current page"
-msgstr "Aktuelle Seite neu laden"
-
-#: NEEDS WORK
-msgid "Select or enter chat website URL"
-msgstr "Wählen Sie die URL der Chat-Website aus oder geben Sie sie ein."
-
-#: NEEDS WORK
-msgid "Header will hide automatically when not in use"
-msgstr "Der Header wird automatisch ausgeblendet, wenn er nicht verwendet wird."
-
-#: NEEDS WORK
-msgid "Header will stay visible"
-msgstr "Der Header bleibt sichtbar."
-
-#: NEEDS WORK
-msgid "Manage downloads and download folder"
-msgstr "Downloads und Download-Ordner verwalten"
-
-#: NEEDS WORK
-msgid "Open Download Folder"
-msgstr "Download-Ordner öffnen"
-
-#: NEEDS WORK
-msgid "Choose Download Folder"
-msgstr "Wählen Sie den Download-Ordner"
-
-#: NEEDS WORK
-msgid "Widget will stay open when clicking outside"
-msgstr "Das Widget bleibt geöffnet, wenn außerhalb geklickt wird."
-
-#: NEEDS WORK
-msgid "Widget will close when clicking outside"
-msgstr "Das Widget wird geschlossen, wenn außerhalb geklickt wird."
-
-#: NEEDS WORK
-msgid "Close the webview and release memory"
-msgstr "Schließen Sie die Webansicht und geben Sie den Speicher frei."
-
-#: NEEDS WORK
-msgid "Custom URL..."
-msgstr "Benutzerdefinierte URL..."
-
-#: NEEDS WORK
+#: contents/ui/ConfigAppearance.qml
 msgid "Icon:"
 msgstr "Symbol:"
 
-#: NEEDS WORK
-msgid "Use website favicon"
-msgstr "Verwenden Sie das Website-Favicon"
+#: contents/ui/ConfigAppearance.qml
+msgid "Website icon"
+msgstr "Symbol der Seite"
 
-#: NEEDS WORK
-msgid "Default adaptive icon"
-msgstr "Standardadaptive-Icon"
+#: contents/ui/ConfigAppearance.qml
+msgid "Adaptive"
+msgstr "Anpassend"
 
-#: NEEDS WORK
-msgid "Default dark icon"
-msgstr "Standard dunkles Symbol"
+#: contents/ui/ConfigAppearance.qml
+msgid "Dark"
+msgstr "Dunkel"
 
-#: NEEDS WORK
-msgid "Default light icon"
-msgstr "Standardlichtsymbol"
+#: contents/ui/ConfigAppearance.qml
+msgid "Light"
+msgstr "Hell"
 
-#: NEEDS WORK
-msgid "Outlined icon"
-msgstr "Umrisssymbol"
+#: contents/ui/ConfigAppearance.qml
+msgid "Outlined"
+msgstr "Umriss"
 
-#: NEEDS WORK
-msgid "Filled icon"
-msgstr "Ausgefülltes Symbol"
+#: contents/ui/ConfigAppearance.qml
+msgid "Filled"
+msgstr "Gefüllt"
 
-#: NEEDS WORK
-msgid "Colorful icon"
-msgstr "Farbige Ikone"
+#: contents/ui/ConfigAppearance.qml
+msgid "Colorful"
+msgstr "Farbig"
 
-#: NEEDS WORK
-msgid "Header Options"
-msgstr "Header-Optionen"
+#: contents/ui/ConfigAppearance.qml
+msgid "Custom…"
+msgstr "Benutzerdefiniert …"
 
-#: NEEDS WORK
-msgid "Hide header"
-msgstr "Header ausblenden"
+#: contents/ui/ConfigAppearance.qml
+msgid "Choose…"
+msgstr "Auswählen …"
 
-#: NEEDS WORK
-msgid "Auto-hide header (show on mouse hover)"
-msgstr "Auto-Ausblenden der Kopfzeile (bei Mouseover anzeigen)"
+#: contents/ui/ConfigAppearance.qml
+msgid "Top bar"
+msgstr "Obere Leiste"
 
-#: NEEDS WORK
-msgid "Hide Keep Open button"
-msgstr "Schaltfläche \"Offen halten\" ausblenden"
+#: contents/ui/ConfigAppearance.qml
+msgid "Show:"
+msgstr "Anzeigen:"
 
-#: NEEDS WORK
-msgid "Hide Custom URL button"
-msgstr "Benutzerdefinierte URL-Schaltfläche ausblenden"
+#: contents/ui/ConfigAppearance.qml
+msgid "Always"
+msgstr "Immer"
 
-#: NEEDS WORK
-msgid "Hide Auto-Hide button"
-msgstr "Auto-Hide-Schaltfläche ausblenden"
+#: contents/ui/ConfigAppearance.qml contents/ui/ConfigEngine.qml
+msgid "Never"
+msgstr "Nie"
 
-#: NEEDS WORK
-msgid "Hide Close button"
-msgstr "Schließen-Schaltfläche ausblenden"
+#: contents/ui/ConfigAppearance.qml
+msgid "When the mouse is at the edge"
+msgstr "Wenn der Mauszeiger am Rand ist"
 
-#: NEEDS WORK
-msgid "Hide Home button"
-msgstr "Home-Button ausblenden"
+#: contents/ui/ConfigAppearance.qml
+msgid "Switch tabs with Ctrl+Tab; the start page, reload and \"keep open\" are in the right-click menu of the panel icon."
+msgstr "Unterfenster wechseln Sie mit Strg+Tab; Startseite, Neu laden und „Geöffnet halten“ sind im Kontextmenü des Leistensymbols."
 
-#: NEEDS WORK
-msgid "Hide Download button"
-msgstr "Download-Button ausblenden"
+#: contents/ui/ConfigAppearance.qml
+msgid "Buttons:"
+msgstr "Knöpfe:"
 
-#: NEEDS WORK
-msgid "Hide navigation buttons"
-msgstr "Navigationsschaltflächen ausblenden"
+#: contents/ui/ConfigAppearance.qml
+msgid "Back and forward"
+msgstr "Zurück und Vorwärts"
 
-#: NEEDS WORK
-msgid "Hide refresh button"
-msgstr "Aktualisierungsbutton ausblenden"
+#: contents/ui/ConfigAppearance.qml contents/ui/DownloadBar.qml
+#: contents/ui/FindBar.qml
+msgid "Close"
+msgstr "Schließen"
 
-#: NEEDS WORK
-msgid "You can still use the Go back to... and Keep open actions by right-clicking the widget icon."
-msgstr ""
-"Sie können die Aktionen \"Zurück zu...\" und \"Offen halten\" weiterhin verwenden, indem Sie mit "
-"der rechten Maustaste auf das Widget-Symbol klicken."
+#: contents/ui/ConfigEngine.qml
+msgid "Start:"
+msgstr "Start:"
 
-#: NEEDS WORK
-msgid "Predefined Sites"
-msgstr "Vordefinierte Sites"
+#: contents/ui/ConfigEngine.qml
+msgid "Load the chat when Plasma starts"
+msgstr "Chat beim Start von Plasma laden"
 
-#: NEEDS WORK
-msgid ""
-"Claude.ai only allows account creation or Google login in well-known browsers. To use it in this "
-"Plasmoid, you need to use login credentials previously created in a traditional browser."
-msgstr ""
-"Claude.ai erlaubt die Kontoerstellung oder Google-Anmeldung nur in bekannten Browsern. Um es in "
-"diesem Plasmoid zu verwenden, müssen Sie Anmeldeinformationen verwenden, die zuvor in einem "
-"traditionellen Browser erstellt wurden."
+#: contents/ui/ConfigEngine.qml
+msgid "Free memory after:"
+msgstr "Speicher freigeben nach:"
 
-#: NEEDS WORK
-msgid "Custom Sites"
-msgstr "Benutzerdefinierte Seiten"
+#: contents/ui/ConfigEngine.qml
+msgid "%1 minute closed"
+msgid_plural "%1 minutes closed"
+msgstr[0] "%1 Minute geschlossen"
+msgstr[1] "%1 Minuten geschlossen"
 
-#: NEEDS WORK
-msgid "Site Name"
-msgstr "Seitenname"
+#: contents/ui/ConfigEngine.qml
+msgid "The chat stays loaded while \"Load when Plasma starts\" is on."
+msgstr "Der Chat bleibt geladen, solange das Laden beim Start von Plasma eingeschaltet ist."
 
-#: NEEDS WORK
-msgid "Site URL"
-msgstr "Website-URL"
+#: contents/ui/ConfigEngine.qml
+msgid "While the popup is closed the page is paused; after this time the engine stops and all its memory is freed, unless an answer, a draft, a call or a download would be lost. Your login is kept."
+msgstr "Bei geschlossenem Fenster pausiert die Seite; nach dieser Zeit hält die Engine an und gibt ihren Speicher frei, außer wenn eine Antwort, ein Entwurf, ein Anruf oder ein Download verloren ginge. Ihre Anmeldung bleibt erhalten."
 
-#: NEEDS WORK
-msgid "No custom sites added yet"
-msgstr "Noch keine benutzerdefinierten Seiten hinzugefügt."
+#: contents/ui/ConfigEngine.qml
+msgid "Performance"
+msgstr "Leistung"
 
-#: NEEDS WORK
-msgid "Permissions"
-msgstr "Berechtigungen"
+#: contents/ui/ConfigEngine.qml
+msgid "Drawing:"
+msgstr "Zeichnen:"
 
-#: NEEDS WORK
-msgid "Load website on Plasma startup"
-msgstr "Website beim Plasma-Start laden"
+#: contents/ui/ConfigEngine.qml
+msgid "Use the integrated GPU"
+msgstr "Integrierte GPU verwenden"
 
-#: NEEDS WORK
-msgid "Allow notifications"
-msgstr "Benachrichtigungen zulassen"
+#: contents/ui/ConfigEngine.qml
+msgid "About half the memory of drawing on the CPU. Never uses a discrete NVIDIA card, which stays asleep."
+msgstr "Etwa halb so viel Speicher wie beim Zeichnen mit der CPU. Verwendet nie eine separate NVIDIA-Karte; diese schläft weiter."
 
-#: NEEDS WORK
-msgid "If notifications are not working create the file:"
-msgstr "Wenn Benachrichtigungen nicht funktionieren, erstellen Sie die Datei:"
+#: contents/ui/ConfigEngine.qml
+msgid "Frame rate:"
+msgstr "Bildrate:"
 
-#: NEEDS WORK
-msgid "containing the following text:"
-msgstr "enthaltend den folgenden Text:"
+#: contents/ui/ConfigEngine.qml
+msgid "%1 fps"
+msgstr "%1 fps"
 
-#: NEEDS WORK
-msgid "Allow geolocation access"
-msgstr "Geolokalisierung zugreifen erlauben"
+#: contents/ui/ConfigEngine.qml
+msgid "%1 fps (recommended)"
+msgstr "%1 fps (empfohlen)"
 
-#: NEEDS WORK
-msgid "Allow using microphone"
-msgstr "Mikrofon verwenden erlauben"
+#: contents/ui/ConfigEngine.qml
+msgid "Lower values save CPU during animations such as the \"thinking\" spinner."
+msgstr "Niedrigere Werte sparen CPU bei Animationen wie der „Denkt nach“-Anzeige."
 
-#: NEEDS WORK
-msgid "Allow using webcam"
-msgstr "Webcam verwenden erlauben"
+#: contents/ui/ConfigEngine.qml
+msgid "JavaScript:"
+msgstr "JavaScript:"
 
-#: NEEDS WORK
-msgid "Allow screen sharing"
-msgstr "Bildschirmfreigabe erlauben"
+#: contents/ui/ConfigEngine.qml
+msgid "Save memory (slower pages)"
+msgstr "Speicher sparen (langsamere Seiten)"
 
-#: NEEDS WORK
-msgid "Web Features"
-msgstr "Webfunktionen"
+#: contents/ui/ConfigEngine.qml
+msgid "Turns off the JavaScript compiler: about 150–200 MB less on large chat sites, but pages react more slowly."
+msgstr "Schaltet den JavaScript-Compiler aus: etwa 150–200 MB weniger auf großen Chat-Seiten, aber die Seiten reagieren langsamer."
 
-#: NEEDS WORK
-msgid "Enable spatial navigation"
-msgstr "Aktivieren Sie die räumliche Navigation"
+#: contents/ui/ConfigEngine.qml
+msgid "Memory limit:"
+msgstr "Speichergrenze:"
 
-#: NEEDS WORK
-msgid "Allows navigation between focusable elements using arrow keys"
-msgstr "Ermöglicht die Navigation zwischen fokussierbaren Elementen mit den Pfeiltasten."
+#: contents/ui/ConfigEngine.qml
+msgid "%1 MB"
+msgstr "%1 MB"
 
-#: NEEDS WORK
-msgid "Allow JavaScript to paste from clipboard"
-msgstr "Erlaube JavaScript, aus der Zwischenablage einzufügen."
+#: contents/ui/ConfigEngine.qml
+msgid "None"
+msgstr "Keine"
 
-#: NEEDS WORK
-msgid "Allow JavaScript to open new windows"
-msgstr "Erlaube JavaScript, neue Fenster zu öffnen."
+#: contents/ui/ConfigEngine.qml
+msgid "Approaching the limit, the engine frees caches and memory more aggressively."
+msgstr "Nahe der Grenze gibt die Engine Zwischenspeicher und Speicher entschiedener frei."
 
-#: NEEDS WORK
-msgid "Allow JavaScript to access clipboard"
-msgstr "Erlaube JavaScript den Zugriff auf die Zwischenablage."
+#: contents/ui/ConfigEngine.qml
+msgid "Advanced"
+msgstr "Erweitert"
 
-#: NEEDS WORK
-msgid "Allow unknown URL schemes"
-msgstr "Unbekannte URL-Schemata zulassen"
+#: contents/ui/ConfigEngine.qml
+msgid "User agent:"
+msgstr "User-Agent:"
 
-#: NEEDS WORK
-msgid "Require user gesture for media playback"
-msgstr "Benutzerinteraktion für die Medienwiedergabe erforderlich"
+#: contents/ui/ConfigEngine.qml
+msgid "Default (Safari compatible)"
+msgstr "Standard (Safari-kompatibel)"
 
-#: NEEDS WORK
-msgid "Enable focus on navigation"
-msgstr "Fokus auf Navigation aktivieren"
+#: contents/ui/ConfigEngine.qml
+msgid "Keyboard:"
+msgstr "Tastatur:"
 
-#: NEEDS WORK
-msgid "Notification Settings"
-msgstr "Benachrichtigungseinstellungen"
+#: contents/ui/ConfigEngine.qml
+msgid "Move between links and buttons with the arrow keys"
+msgstr "Mit den Pfeiltasten zwischen Links und Knöpfen wechseln"
 
-#: NEEDS WORK
-msgid "Download Folder"
-msgstr "Download-Ordner"
+#: contents/ui/ConfigPrivacy.qml
+msgid "Websites may ask to:"
+msgstr "Webseiten dürfen fragen, ob sie:"
 
-#: NEEDS WORK
-msgid "Cache Management"
-msgstr "Cache-Verwaltung"
+#: contents/ui/ConfigPrivacy.qml
+msgid "Show notifications"
+msgstr "Benachrichtigungen anzeigen"
 
-#: NEEDS WORK
-msgid "Open Cache Folder"
-msgstr "Cache-Ordner öffnen"
+#: contents/ui/ConfigPrivacy.qml
+msgid "Use the microphone"
+msgstr "Das Mikrofon verwenden"
 
-#: NEEDS WORK
-msgid "Open Profile Folder"
+#: contents/ui/ConfigPrivacy.qml
+msgid "Use the camera"
+msgstr "Die Kamera verwenden"
+
+#: contents/ui/ConfigPrivacy.qml
+msgid "Share the screen"
+msgstr "Den Bildschirm teilen"
+
+#: contents/ui/ConfigPrivacy.qml
+msgid "Know your location"
+msgstr "Ihren Standort erfahren"
+
+#: contents/ui/ConfigPrivacy.qml
+msgid "Each site needs your permission the first time."
+msgstr "Jede Seite braucht beim ersten Mal Ihre Erlaubnis."
+
+#: contents/ui/ConfigPrivacy.qml
+msgid "Your answers:"
+msgstr "Ihre Antworten:"
+
+#: contents/ui/ConfigPrivacy.qml
+msgid "notifications"
+msgstr "Benachrichtigungen"
+
+#: contents/ui/ConfigPrivacy.qml
+msgid "location"
+msgstr "Standort"
+
+#: contents/ui/ConfigPrivacy.qml
+msgid "microphone"
+msgstr "Mikrofon"
+
+#: contents/ui/ConfigPrivacy.qml
+msgid "camera"
+msgstr "Kamera"
+
+#: contents/ui/ConfigPrivacy.qml
+msgid "screen"
+msgstr "Bildschirm"
+
+#: contents/ui/ConfigPrivacy.qml
+msgid "Forget, and ask again"
+msgstr "Vergessen und erneut fragen"
+
+#: contents/ui/ConfigPrivacy.qml
+msgid "Websites may:"
+msgstr "Webseiten dürfen:"
+
+#: contents/ui/ConfigPrivacy.qml
+msgid "Read the clipboard (\"paste\" buttons)"
+msgstr "Die Zwischenablage lesen („Einfügen“-Knöpfe)"
+
+#: contents/ui/ConfigPrivacy.qml
+msgid "Open windows by themselves"
+msgstr "Selbst Fenster öffnen"
+
+#: contents/ui/ConfigPrivacy.qml
+msgid "Play audio and video without a click"
+msgstr "Ton und Video ohne Klick abspielen"
+
+#: contents/ui/ConfigPrivacy.qml
+msgid "Login windows (\"Sign in with Google…\") always open inside the popup."
+msgstr "Anmeldefenster („Mit Google anmelden …“) öffnen sich immer hier im Fenster."
+
+#: contents/ui/ConfigPrivacy.qml
+msgid "Files and session"
+msgstr "Dateien und Sitzung"
+
+#: contents/ui/ConfigPrivacy.qml
+msgid "Downloads:"
+msgstr "Downloads:"
+
+#: contents/ui/ConfigPrivacy.qml
+msgid "Choose folder…"
+msgstr "Ordner auswählen …"
+
+#: contents/ui/ConfigPrivacy.qml
+msgid "Profile:"
+msgstr "Profil:"
+
+#: contents/ui/ConfigPrivacy.qml
+msgid "Open profile folder"
 msgstr "Profilordner öffnen"
 
-#: NEEDS WORK
-msgid ""
-"Cache location: %1\n"
-"Profile location: %2"
-msgstr ""
-"Cache-Speicherort: %1  \n"
-"Profil-Speicherort: %2"
+#: contents/ui/ConfigPrivacy.qml
+msgid "Logins and cookies are kept in %1. Give each widget its own name to keep separate accounts."
+msgstr "Anmeldungen und Cookies liegen in %1. Geben Sie jedem Miniprogramm einen eigenen Namen, um Konten zu trennen."
 
-#: NEEDS WORK
-msgid "General"
-msgstr "Allgemein"
+#: contents/ui/ConfigSites.qml
+msgid "Start page:"
+msgstr "Startseite:"
 
-#: NEEDS WORK
-msgid "Appearance"
-msgstr "Erscheinungsbild"
+#: contents/ui/ConfigSites.qml
+msgid "Links to new windows:"
+msgstr "Links in neue Fenster:"
+
+#: contents/ui/ConfigSites.qml
+msgid "Open in a new tab"
+msgstr "In neuem Unterfenster öffnen"
+
+#: contents/ui/ConfigSites.qml
+msgid "Open in the web browser"
+msgstr "Im Webbrowser öffnen"
+
+#: contents/ui/ConfigSites.qml
+msgid "Reopen the tabs of the last session"
+msgstr "Unterfenster der letzten Sitzung wieder öffnen"
+
+#: contents/ui/ConfigSites.qml
+msgid "Notify me when an answer is ready and the popup is closed"
+msgstr "Benachrichtigen, wenn eine Antwort da und das Fenster geschlossen ist"
+
+#: contents/ui/ConfigSites.qml
+msgid "Ask about the selected text:"
+msgstr "Zum markierten Text fragen:"
+
+#: contents/ui/ConfigSites.qml
+msgid "Works in any window: opens the popup with the text you selected in the chat's text box."
+msgstr "Funktioniert in jedem Fenster: öffnet den Chat mit dem markierten Text im Textfeld."
+
+#: contents/ui/ConfigSites.qml
+msgid "Sites of the + button"
+msgstr "Seiten des +-Knopfs"
+
+#: contents/ui/ConfigSites.qml
+msgid "Built-in:"
+msgstr "Mitgeliefert:"
+
+#: contents/ui/ConfigSites.qml
+msgid "\"Another Address…\" entry to type any address"
+msgstr "Eintrag „Andere Adresse …“ für beliebige Adressen"
+
+#: contents/ui/ConfigSites.qml
+msgid "Your sites"
+msgstr "Ihre Seiten"
+
+#: contents/ui/ConfigSites.qml
+msgid "Added:"
+msgstr "Hinzugefügt:"
+
+#: contents/ui/ConfigSites.qml
+msgid "Remove %1"
+msgstr "%1 entfernen"
+
+#: contents/ui/ConfigSites.qml
+msgid "Add a site:"
+msgstr "Seite hinzufügen:"
+
+#: contents/ui/ConfigSites.qml
+msgid "Add:"
+msgstr "Hinzufügen:"
+
+#: contents/ui/ConfigSites.qml
+msgid "Name"
+msgstr "Name"
+
+#: contents/ui/ConfigSites.qml contents/ui/TopBar.qml
+msgid "Address, e.g. chat.mistral.ai"
+msgstr "Adresse, z. B. chat.mistral.ai"
+
+#: contents/ui/ConfigSites.qml
+msgid "Add"
+msgstr "Hinzufügen"
+
+#: contents/ui/ContextMenu.qml
+msgid "Cut"
+msgstr "Ausschneiden"
+
+#: contents/ui/ContextMenu.qml
+msgid "Copy"
+msgstr "Kopieren"
+
+#: contents/ui/ContextMenu.qml
+msgid "Paste"
+msgstr "Einfügen"
+
+#: contents/ui/ContextMenu.qml
+msgid "Select All"
+msgstr "Alles auswählen"
+
+#: contents/ui/ContextMenu.qml
+msgid "Open Link in New Tab"
+msgstr "Link in neuem Unterfenster öffnen"
+
+#: contents/ui/ContextMenu.qml
+msgid "Open Link in Browser"
+msgstr "Link im Browser öffnen"
+
+#: contents/ui/ContextMenu.qml
+msgid "Copy Link Address"
+msgstr "Link-Adresse kopieren"
+
+#: contents/ui/ContextMenu.qml
+msgid "Save Image"
+msgstr "Bild speichern"
+
+#: contents/ui/ContextMenu.qml
+msgid "Save Media"
+msgstr "Mediendatei speichern"
+
+#: contents/ui/ContextMenu.qml
+msgid "Open Media in Browser"
+msgstr "Mediendatei im Browser öffnen"
+
+#: contents/ui/ContextMenu.qml
+msgid "Copy Media Address"
+msgstr "Adresse der Mediendatei kopieren"
+
+#: contents/ui/ContextMenu.qml contents/ui/TopBar.qml
+msgid "Back"
+msgstr "Zurück"
+
+#: contents/ui/ContextMenu.qml contents/ui/TopBar.qml
+msgid "Forward"
+msgstr "Vorwärts"
+
+#: contents/ui/ContextMenu.qml contents/ui/TopBar.qml contents/ui/main.qml
+msgid "Reload"
+msgstr "Neu laden"
+
+#: contents/ui/ContextMenu.qml
+msgid "Open Page in Browser"
+msgstr "Seite im Browser öffnen"
+
+#: contents/ui/DownloadBar.qml
+msgid "%1 - Completed"
+msgstr "%1 – Abgeschlossen"
+
+#: contents/ui/DownloadBar.qml
+msgid "%1 - Failed"
+msgstr "%1 – Fehlgeschlagen"
+
+#: contents/ui/DownloadBar.qml
+msgid "%1 - Cancelled"
+msgstr "%1 – Abgebrochen"
+
+#: contents/ui/DownloadBar.qml
+msgid "%1 - %2%%3"
+msgstr "%1 – %2 %%3"
+
+#: contents/ui/DownloadBar.qml
+msgid "Open file"
+msgstr "Datei öffnen"
+
+#: contents/ui/DownloadBar.qml
+msgid "Open folder"
+msgstr "Ordner öffnen"
+
+#: contents/ui/DownloadBar.qml contents/ui/WebView.qml
+msgid "Cancel"
+msgstr "Abbrechen"
+
+#: contents/ui/FindBar.qml
+msgid "Find in page..."
+msgstr "Auf der Seite suchen ..."
+
+#: contents/ui/FindBar.qml
+msgid "%1 match"
+msgid_plural "%1 matches"
+msgstr[0] "%1 Treffer"
+msgstr[1] "%1 Treffer"
+
+#: contents/ui/FindBar.qml
+msgid "No matches"
+msgstr "Keine Treffer"
+
+#: contents/ui/FindBar.qml
+msgid "Find previous"
+msgstr "Vorherigen suchen"
+
+#: contents/ui/FindBar.qml
+msgid "Find next"
+msgstr "Nächsten suchen"
+
+#: contents/ui/TabStrip.qml
+msgid "New Tab"
+msgstr "Neues Unterfenster"
+
+#: contents/ui/TabStrip.qml
+msgid "Close Tab"
+msgstr "Unterfenster schließen"
+
+#: contents/ui/TopBar.qml
+msgid "Go to another chat"
+msgstr "Zu einem anderen Chat"
+
+#: contents/ui/TopBar.qml
+msgid "New Tab with the Start Page"
+msgstr "Neues Unterfenster mit der Startseite"
+
+#: contents/ui/TopBar.qml
+msgid "Another Address…"
+msgstr "Andere Adresse …"
+
+#: contents/ui/TopBar.qml
+msgid "Closes when you click elsewhere"
+msgstr "Schließt sich, wenn Sie woanders klicken"
+
+#: contents/ui/TopBar.qml
+msgid "Stays open when you click elsewhere"
+msgstr "Bleibt offen, wenn Sie woanders klicken"
+
+#: contents/ui/TopBar.qml
+msgid "More actions"
+msgstr "Weitere Aktionen"
+
+#: contents/ui/TopBar.qml contents/ui/main.qml
+msgid "Go to Start Page"
+msgstr "Zur Startseite"
+
+#: contents/ui/TopBar.qml
+msgid "Make This the Start Page"
+msgstr "Als Startseite verwenden"
+
+#: contents/ui/TopBar.qml
+msgid "Find in Page…"
+msgstr "Auf der Seite suchen …"
+
+#: contents/ui/TopBar.qml
+msgid "Open in the Web Browser"
+msgstr "Im Webbrowser öffnen"
+
+#: contents/ui/TopBar.qml
+msgid "Zoom"
+msgstr "Zoom"
+
+#: contents/ui/TopBar.qml
+msgid "Smaller"
+msgstr "Kleiner"
+
+#: contents/ui/TopBar.qml
+msgid "Normal size"
+msgstr "Normale Größe"
+
+#: contents/ui/TopBar.qml
+msgid "Larger"
+msgstr "Größer"
+
+#: contents/ui/TopBar.qml
+msgid "Open Download Folder"
+msgstr "Download-Ordner öffnen"
+
+#: contents/ui/TopBar.qml
+msgid "Auto-hide This Bar"
+msgstr "Diese Leiste automatisch ausblenden"
+
+#: contents/ui/TopBar.qml
+msgid "Close and free the memory"
+msgstr "Schließen und Speicher freigeben"
+
+#: contents/ui/WebView.qml
+msgid "Prajna"
+msgstr "Prajna"
+
+#: contents/ui/WebView.qml
+msgid "Show notifications?"
+msgstr "Benachrichtigungen anzeigen?"
+
+#: contents/ui/WebView.qml
+msgid "Know your location?"
+msgstr "Ihren Standort erfahren?"
+
+#: contents/ui/WebView.qml
+msgid "Use the microphone?"
+msgstr "Das Mikrofon verwenden?"
+
+#: contents/ui/WebView.qml
+msgid "Use the camera?"
+msgstr "Die Kamera verwenden?"
+
+#: contents/ui/WebView.qml
+msgid "Use the microphone and the camera?"
+msgstr "Mikrofon und Kamera verwenden?"
+
+#: contents/ui/WebView.qml
+msgid "See your screen?"
+msgstr "Ihren Bildschirm sehen?"
+
+#: contents/ui/WebView.qml
+msgid "Allow"
+msgstr "Erlauben"
+
+#: contents/ui/WebView.qml
+msgid "Block"
+msgstr "Blockieren"
+
+#: contents/ui/WebView.qml
+msgid "Supported files (%1)"
+msgstr "Unterstützte Dateien (%1)"
+
+#: contents/ui/WebView.qml
+msgid "All files (*)"
+msgstr "Alle Dateien (*)"
+
+#: contents/ui/WebView.qml
+msgid "The text is on the clipboard: paste it in the chat."
+msgstr "Der Text ist in der Zwischenablage: Fügen Sie ihn in den Chat ein."
+
+#: contents/ui/WebView.qml
+msgid "Open"
+msgstr "Öffnen"
+
+#: contents/ui/WebView.qml
+msgid "Choose a file to upload"
+msgstr "Datei zum Hochladen auswählen"
+
+#: contents/ui/WebView.qml
+msgid "OK"
+msgstr "OK"
+
+#: contents/ui/WebView.qml
+msgid "This page doesn't take files here."
+msgstr "Diese Seite nimmt hier keine Dateien an."
+
+#: contents/ui/WebView.qml
+msgid "Too big to drop (64 MB at most): use the page's upload button."
+msgstr "Zu groß zum Ablegen (höchstens 64 MB): Verwenden Sie den Hochladen-Knopf der Seite."
+
+#: contents/ui/WebView.qml
+msgid "Only files can be dropped, not folders."
+msgstr "Nur Dateien können abgelegt werden, keine Ordner."
+
+#: contents/ui/WebView.qml
+msgid "Download completed"
+msgstr "Download abgeschlossen"
+
+#: contents/ui/WebView.qml
+msgid "Download failed"
+msgstr "Download fehlgeschlagen"
+
+#: contents/ui/WebView.qml
+msgid "The chat is paused"
+msgstr "Der Chat ist pausiert"
+
+#: contents/ui/WebView.qml
+msgid "Resume"
+msgstr "Fortsetzen"
+
+#: contents/ui/WebView.qml
+msgid "The web engine could not start"
+msgstr "Die Web-Engine konnte nicht gestartet werden"
+
+#: contents/ui/WebView.qml
+msgid "Retry"
+msgstr "Erneut versuchen"
+
+#: contents/ui/WebView.qml
+msgid "Drop here to add it to the chat"
+msgstr "Hier ablegen, um es dem Chat hinzuzufügen"
+
+#: contents/ui/Welcome.qml
+msgid "Which AI do you use?"
+msgstr "Welche KI verwenden Sie?"
+
+#: contents/ui/Welcome.qml
+msgid "The first one you pick opens at the start. You can change this in the settings."
+msgstr "Die zuerst gewählte öffnet sich beim Start. Sie können das in den Einstellungen ändern."
+
+#: contents/ui/Welcome.qml
+msgid "Start"
+msgstr "Los geht’s"
+
+#: contents/ui/main.qml
+msgid "Prajna: ask about the selected text"
+msgstr "Prajna: zum markierten Text fragen"
+
+#: contents/ui/main.qml
+msgid "Ask About the Selected Text"
+msgstr "Zum markierten Text fragen"
+
+#: contents/ui/main.qml
+msgid "Keep Open"
+msgstr "Geöffnet halten"

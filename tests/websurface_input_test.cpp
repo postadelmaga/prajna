@@ -91,7 +91,7 @@ private Q_SLOTS:
             WebSurface {
                 property var testResult
                 width: 400; height: 300
-                url: "data:text/html,<textarea id=t style='width:380px;height:200px'></textarea>"
+                                url: "data:text/html,<textarea id=t style='width:380px;height:200px'></textarea>"
             }
         )",
                   QUrl());
@@ -99,6 +99,7 @@ private Q_SLOTS:
         QVERIFY2(obj, qPrintable(c.errorString()));
         m_web = qobject_cast<QQuickItem *>(obj);
         m_web->setProperty("profileDirectory", m_profile.path());
+        m_web->setProperty("gpuRendering", qEnvironmentVariableIsSet("PRAJNA_TEST_GPU"));
         m_window = new QQuickWindow;
         m_window->resize(400, 300);
         m_web->setParentItem(m_window->contentItem());
@@ -183,7 +184,7 @@ private Q_SLOTS:
 
     void partialUpdatesMatchFullCopy()
     {
-        qInfo() << "scene graph:" << (m_window->rhi() ? m_window->rhi()->backendName() : "software");
+        qInfo() << "scene graph:" << (m_window->rhi() ? m_window->rhi()->backendName() : "software") << "zero-copy:" << m_web->property("zeroCopy").toBool();
         // the partial-upload path (FrameTexture) needs the RHI; offscreen
         // runs only cover the QImage fallback
         if (qEnvironmentVariableIsSet("PRAJNA_TEST_REQUIRE_RHI"))
@@ -245,6 +246,8 @@ private Q_SLOTS:
 
     void releasedSlotsKeepFrame()
     {
+        if (m_web->property("zeroCopy").toBool())
+            QSKIP("frames don't go through shared memory");
         // Hidden long enough, the engine gives the memory of the unpublished
         // shm slot back (after PRAJNA_SLOT_RELEASE_DELAY_S=1 s here).
         // The view must come back unchanged, also when its texture has to
@@ -298,6 +301,186 @@ private Q_SLOTS:
         QTest::qWait(100);
         m_web->setParentItem(m_window->contentItem());
         QTRY_VERIFY_WITH_TIMEOUT(m_window->grabWindow() == partial, 3000);
+    }
+
+private:
+    // ---- requests, activity, files ----
+
+    void loadPage(const QString &html)
+    {
+        static int n = 0;
+        const QString title = QStringLiteral("page%1").arg(++n);
+        QMetaObject::invokeMethod(m_web, "load", Q_ARG(QUrl, QUrl(QStringLiteral("data:text/html;charset=utf-8,")
+            + QString::fromLatin1(QUrl::toPercentEncoding(QStringLiteral("<title>%1</title>%2").arg(title, html))))));
+        QTRY_COMPARE_WITH_TIMEOUT(m_web->property("title").toString(), title, 5000);
+        QTRY_VERIFY_WITH_TIMEOUT(!m_web->property("loading").toBool(), 5000);
+    }
+
+    void clickInto(const QString &id)
+    {
+        QTRY_VERIFY_WITH_TIMEOUT((QTest::mouseClick(m_window, Qt::LeftButton, Qt::NoModifier, QPoint(50, 50)), QTest::qWait(100),
+                                  js(QStringLiteral("document.activeElement.id")) == id), 5000);
+    }
+
+private Q_SLOTS:
+    // confirm() and prompt() wait for the user; nothing is accepted unasked.
+    void scriptDialogs()
+    {
+        loadPage(QStringLiteral("x"));
+        QSignalSpy asked(m_web, SIGNAL(scriptDialogRequested(int, int, QString, QString, QUrl)));
+        const auto run = [&](const QString &code) {
+            asked.clear();
+            QMetaObject::invokeMethod(m_web, "runJavaScript",
+                                      Q_ARG(QString, QStringLiteral("setTimeout(() => { document.title = 'r:' + %1 }, 0)").arg(code)),
+                                      Q_ARG(QJSValue, QJSValue()));
+        };
+        const auto reply = [&](bool ok, const QString &text = {}) {
+            QMetaObject::invokeMethod(m_web, "replyScriptDialog", Q_ARG(int, asked.first().at(0).toInt()), Q_ARG(bool, ok), Q_ARG(QString, text));
+        };
+        const auto title = [&] { return m_web->property("title").toString(); };
+
+        run(QStringLiteral("confirm('Delete?')"));
+        QTRY_COMPARE_WITH_TIMEOUT(asked.count(), 1, 5000);
+        QCOMPARE(asked.first().at(2).toString(), QStringLiteral("Delete?"));
+        QTest::qWait(200);
+        QVERIFY(!title().startsWith(QLatin1String("r:"))); // still waiting
+        reply(false);
+        QTRY_COMPARE_WITH_TIMEOUT(title(), QStringLiteral("r:false"), 5000);
+
+        run(QStringLiteral("confirm('Sure?')"));
+        QTRY_COMPARE_WITH_TIMEOUT(asked.count(), 1, 5000);
+        reply(true);
+        QTRY_COMPARE_WITH_TIMEOUT(title(), QStringLiteral("r:true"), 5000);
+
+        run(QStringLiteral("prompt('Name?', 'old')"));
+        QTRY_COMPARE_WITH_TIMEOUT(asked.count(), 1, 5000);
+        QCOMPARE(asked.first().at(3).toString(), QStringLiteral("old"));
+        reply(true, QStringLiteral("nuovo è"));
+        QTRY_COMPARE_WITH_TIMEOUT(title(), QStringLiteral("r:nuovo è"), 5000);
+
+        run(QStringLiteral("prompt('Name?', 'old')"));
+        QTRY_COMPARE_WITH_TIMEOUT(asked.count(), 1, 5000);
+        reply(false);
+        QTRY_COMPARE_WITH_TIMEOUT(title(), QStringLiteral("r:null"), 5000);
+    }
+
+    void zoom()
+    {
+        loadPage(QStringLiteral("x"));
+        QCOMPARE(js(QStringLiteral("innerWidth")), QStringLiteral("400"));
+        m_web->setProperty("zoomPercent", 200);
+        QTRY_COMPARE_WITH_TIMEOUT(js(QStringLiteral("innerWidth")), QStringLiteral("200"), 5000);
+        m_web->setProperty("zoomPercent", 100);
+        QTRY_COMPARE_WITH_TIMEOUT(js(QStringLiteral("innerWidth")), QStringLiteral("400"), 5000);
+    }
+
+    void inputMethodPreedit()
+    {
+        loadPage(QStringLiteral("<textarea id=t style='width:380px;height:200px'></textarea><script>"
+                                "var log=[];for(const e of ['compositionstart','compositionupdate','compositionend'])"
+                                "t.addEventListener(e,v=>log.push(e.slice(11)+':'+v.data));</script>"));
+        clickInto(QStringLiteral("t"));
+        QInputMethodEvent composing(QStringLiteral("にほ"), {});
+        QCoreApplication::sendEvent(m_web, &composing);
+        QTRY_COMPARE_WITH_TIMEOUT(js(QStringLiteral("t.value")), QStringLiteral("にほ"), 3000);
+        QInputMethodEvent commit;
+        commit.setCommitString(QStringLiteral("日本"));
+        QCoreApplication::sendEvent(m_web, &commit);
+        QTRY_COMPARE_WITH_TIMEOUT(js(QStringLiteral("t.value")), QStringLiteral("日本"), 3000);
+        const QString log = js(QStringLiteral("log.join(' ')"));
+        QVERIFY2(log.startsWith(QLatin1String("start:")) && log.contains(QLatin1String("end:")), qPrintable(log));
+        // cancelled composition leaves nothing behind
+        QInputMethodEvent again(QStringLiteral("x"), {}), cancel;
+        QCoreApplication::sendEvent(m_web, &again);
+        QCoreApplication::sendEvent(m_web, &cancel);
+        QTRY_COMPARE_WITH_TIMEOUT(js(QStringLiteral("t.value")), QStringLiteral("日本"), 3000);
+        const QRectF caret = m_web->inputMethodQuery(Qt::ImCursorRectangle).toRectF();
+        QVERIFY2(caret.y() < 100, "the caret rectangle is not the text field's");
+    }
+
+    // Unsent text and an arriving answer keep the engine busy; the answer's
+    // end is announced once.
+    void draftAndAnswer()
+    {
+        loadPage(QStringLiteral("<textarea id=t style='width:380px;height:100px'></textarea><div id=o></div><script>"
+                                "t.addEventListener('keydown',e=>{if(e.key!='Enter')return;e.preventDefault();t.value='';let n=0;"
+                                "const i=setInterval(()=>{o.append('word ');if(++n==8)clearInterval(i)},300)})</script>"));
+        QVERIFY(!m_web->property("busy").toBool());
+        QSignalSpy ready(m_web, SIGNAL(answerReady(int)));
+        clickInto(QStringLiteral("t"));
+        key(XKB_KEY_c, 54, Qt::Key_C, QStringLiteral("c"));
+        QTRY_VERIFY_WITH_TIMEOUT(m_web->property("busy").toBool(), 3000);
+        QVERIFY(!m_web->property("answering").toBool());
+        key(XKB_KEY_Return, 36, Qt::Key_Return, QStringLiteral("\r"));
+        QTRY_VERIFY_WITH_TIMEOUT(m_web->property("answering").toBool(), 3000);
+        QCOMPARE(ready.count(), 0);
+        QTRY_COMPARE_WITH_TIMEOUT(ready.count(), 1, 15000);
+        QVERIFY(!m_web->property("busy").toBool());
+    }
+
+    void dropFiles()
+    {
+        QTemporaryDir dir;
+        const QString path = dir.filePath(QStringLiteral("nota è.txt"));
+        QFile f(path);
+        QVERIFY(f.open(QIODevice::WriteOnly));
+        f.write("ciao");
+        f.close();
+        QSignalSpy done(m_web, SIGNAL(dropFinished(int)));
+        const auto drop = [&](const QString &file) {
+            done.clear();
+            QMetaObject::invokeMethod(m_web, "dropFiles", Q_ARG(qreal, 50), Q_ARG(qreal, 50), Q_ARG(QList<QUrl>, {QUrl::fromLocalFile(file)}));
+            return done.wait(5000) ? done.first().at(0).toInt() : -1;
+        };
+        // a page with a drop zone
+        loadPage(QStringLiteral("<div id=z style='height:200px'></div><script>z.ondragover=e=>e.preventDefault();z.ondrop=async e=>{e.preventDefault();"
+                                "const f=e.dataTransfer.files[0];window.got=f.name+'|'+f.type+'|'+await f.text()}</script>"));
+        QCOMPARE(drop(path), 0);
+        QTRY_COMPARE_WITH_TIMEOUT(js(QStringLiteral("window.got||''")), QStringLiteral("nota è.txt|text/plain|ciao"), 3000);
+        // one with only a file field
+        loadPage(QStringLiteral("<input type=file id=i>"));
+        QCOMPARE(drop(path), 0);
+        QCOMPARE(js(QStringLiteral("i.files[0].name")), QStringLiteral("nota è.txt"));
+        // one with neither, and a folder
+        loadPage(QStringLiteral("x"));
+        QCOMPARE(drop(path), 1);
+        QCOMPARE(drop(dir.path()), 3);
+    }
+
+    void saveMedia()
+    {
+        QTemporaryDir dir;
+        m_web->setProperty("downloadDirectory", dir.path());
+        loadPage(QStringLiteral("<script>window.u=URL.createObjectURL(new Blob(['png!'],{type:'image/png'}))</script>"));
+        for (const QString &url : {js(QStringLiteral("window.u")), QStringLiteral("data:image/png;base64,cG5nIQ==")}) {
+            QSignalSpy dl(m_web, SIGNAL(downloadUpdated(int, int, qint64, qint64, QString)));
+            QMetaObject::invokeMethod(m_web, "saveMedia", Q_ARG(QString, url));
+            QTRY_VERIFY2_WITH_TIMEOUT(!dl.isEmpty() && dl.last().at(1).toInt() == 1, qPrintable(url), 5000);
+            QFile f(dl.last().at(4).toString());
+            QVERIFY(f.open(QIODevice::ReadOnly));
+            QCOMPARE(f.readAll(), QByteArray("png!"));
+            QVERIFY2(f.fileName().endsWith(QLatin1String(".png")), qPrintable(f.fileName()));
+        }
+    }
+
+    // A saved session comes back whole, first tab included.
+    void restoresSavedSession()
+    {
+        QQmlComponent c(m_engine);
+        c.setData("import QtQuick\nimport io.github.postadelmaga.prajna\nWebSurface { width: 200; height: 100; url: 'data:text/html,<title>Home</title>' }", QUrl());
+        QTemporaryDir profile;
+        QObject *obj = c.beginCreate(m_engine->rootContext());
+        QScopedPointer<QQuickItem> web(qobject_cast<QQuickItem *>(obj));
+        QVERIFY(web);
+        web->setProperty("profileDirectory", profile.path());
+        web->setProperty("restoreTabs", QStringList{QStringLiteral("data:text/html,<title>A</title>"), QStringLiteral("data:text/html,<title>B</title>")});
+        web->setProperty("restoreCurrent", 1);
+        web->setParentItem(m_window->contentItem());
+        c.completeCreate();
+        QTRY_COMPARE_WITH_TIMEOUT(web->property("title").toString(), QStringLiteral("B"), 15000);
+        const QStringList urls = web->property("tabUrls").toStringList();
+        QCOMPARE(urls.size(), 2);
+        QVERIFY(urls.at(0).contains(QLatin1String("A")));
     }
 
     // Last: leaves extra tabs behind until it cleans up.
